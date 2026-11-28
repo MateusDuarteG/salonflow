@@ -390,6 +390,47 @@ function updateKanbanDateLabel() {
     : `${shortDay}.`;
 }
 
+function isPendingReminderCandidate(appt) {
+  if (!appt || !appt.start_at) return false;
+  if (['in_progress', 'completed', 'cancelled'].includes(appt.status)) return false;
+  if (!['requested', 'pending', 'confirmed', 'arrived', 'waiting'].includes(appt.status)) return false;
+
+  const startDate = new Date(appt.start_at.replace(' ', 'T'));
+  if (Number.isNaN(startDate.getTime())) return true;
+
+  const now = new Date();
+  const todayStr = formatDateParam(now);
+  const apptDateStr = appt.start_at.slice(0, 10);
+
+  if (apptDateStr > todayStr) return true;
+  if (apptDateStr === todayStr) {
+    const diffHours = (startDate.getTime() - now.getTime()) / (1000 * 60 * 60);
+    return diffHours >= 5;
+  }
+  return false;
+}
+
+function buildWhatsappUrl(phoneRaw, message) {
+  let digits = String(phoneRaw || '').replace(/\D/g, '');
+  if (!digits) return null;
+  if (digits.length === 10 || digits.length === 11) {
+    digits = `55${digits}`;
+  }
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+function buildReminderMessage(appt) {
+  const clientName = appt.client || 'cliente';
+  const serviceName = appt.service || 'seu atendimento';
+  const proName = appt.professional ? ` com ${appt.professional}` : '';
+  const datePart = appt.start_at ? appt.start_at.slice(0, 10) : '';
+  const [y, m, d] = datePart.split('-');
+  const formattedDate = y && m && d ? `${d}/${m}/${y}` : datePart;
+  const timePart = appt.start_at ? appt.start_at.slice(11, 16) : '';
+
+  return `Olá ${clientName}! Passando para lembrar do seu agendamento de *${serviceName}*${proName} no dia *${formattedDate}* às *${timePart}*. Podemos confirmar sua presença?`;
+}
+
 async function loadKanban(){
   updateKanbanDateLabel();
   const dateStr = formatDateParam(kanbanSelectedDate);
@@ -398,7 +439,14 @@ async function loadKanban(){
   if(!board)return;
   board.innerHTML=columns.map(col=>{
     const items=appointments.filter(a=>a.status===col.status || (col.status==='arrived' && ['requested','pending','confirmed'].includes(a.status)));
-    return `<div class="kanban-column" data-status="${col.status}"><div class="column-heading"><span><i class="dot ${col.dot}"></i>${col.title}</span><b>${items.length}</b></div><div class="kanban-cards">${items.map(a=>`<article class="booking-card" draggable="true" data-id="${a.id}"><div class="card-time">${a.start_at.slice(11,16)} <span>· ${statusLabel(a.status)}</span></div><div class="card-client"><div class="avatar client-a">${initials(a.client)}</div><div><b>${escapeHtml(a.client)}</b><small>${escapeHtml(a.service)}</small></div></div><div class="card-meta"><span>${escapeHtml(a.professional)}</span><b>${money(a.price)}</b></div><div class="card-footer"><span class="tag ${a.status==='completed'?'tag-green':''}">${statusLabel(a.status)}</span><button class="card-menu" type="button" aria-label="Opções">•••</button></div></article>`).join('')}</div><button class="add-card" type="button">＋ Adicionar cartão</button></div>`;
+    return `<div class="kanban-column" data-status="${col.status}"><div class="column-heading"><span><i class="dot ${col.dot}"></i>${col.title}</span><b>${items.length}</b></div><div class="kanban-cards">${items.map(a=>{
+      const showWa = isPendingReminderCandidate(a);
+      const waPhone = a.client_phone || a.phone || '';
+      const waBtnHtml = showWa
+        ? `<button type="button" class="subtle-button wa-reminder-btn" data-id="${a.id}" data-status="${escapeHtml(a.status)}" data-phone="${escapeHtml(waPhone)}" data-client="${escapeHtml(a.client || '')}" data-service="${escapeHtml(a.service || '')}" data-professional="${escapeHtml(a.professional || '')}" data-start="${escapeHtml(a.start_at || '')}" style="padding:4px 8px;font-size:11px;border-color:#bbf7d0;color:#15803d;background:#f0fdf4;margin-left:auto;margin-right:6px;">WhatsApp</button>`
+        : '';
+      return `<article class="booking-card" draggable="true" data-id="${a.id}"><div class="card-time">${a.start_at.slice(11,16)} <span>· ${statusLabel(a.status)}</span></div><div class="card-client"><div class="avatar client-a">${initials(a.client)}</div><div><b>${escapeHtml(a.client)}</b><small>${escapeHtml(a.service)}</small></div></div><div class="card-meta"><span>${escapeHtml(a.professional)}</span><b>${money(a.price)}</b></div><div class="card-footer"><span class="tag ${a.status==='completed'?'tag-green':''}">${statusLabel(a.status)}</span>${waBtnHtml}<button class="card-menu" type="button" aria-label="Opções">•••</button></div></article>`;
+    }).join('')}</div><button class="add-card" type="button">＋ Adicionar cartão</button></div>`;
   }).join('');
   board.querySelectorAll('.booking-card').forEach(card=>{
     card.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',card.dataset.id);card.classList.add('dragging');});
@@ -413,6 +461,46 @@ async function loadKanban(){
     });
   });
 }
+
+document.addEventListener('click', async (e) => {
+  const waBtn = e.target.closest('.wa-reminder-btn');
+  if (!waBtn) return;
+  e.stopPropagation();
+
+  const apptObj = {
+    id: waBtn.dataset.id,
+    status: waBtn.dataset.status,
+    client: waBtn.dataset.client,
+    service: waBtn.dataset.service,
+    professional: waBtn.dataset.professional,
+    start_at: waBtn.dataset.start,
+  };
+
+  const phone = waBtn.dataset.phone;
+  const msg = buildReminderMessage(apptObj);
+  const url = buildWhatsappUrl(phone, msg);
+
+  if (!url) {
+    alert(`Cliente ${apptObj.client || ''} sem telefone cadastrado.\n\nMensagem pronta:\n${msg}`);
+    return;
+  }
+
+  window.open(url, '_blank', 'noopener,noreferrer');
+
+  if (['requested', 'pending'].includes(apptObj.status) && confirm(`Lembrete aberto no WhatsApp para ${apptObj.client}.\nDeseja já marcar este atendimento como "Confirmado"?`)) {
+    try {
+      await api(`/api/appointments/${apptObj.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'confirmed' })
+      });
+      await loadKanban();
+      await loadAgenda5Days();
+      await loadDashboard();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+});
 
 const dateControl = document.querySelector('#kanban .date-control');
 if (dateControl) {
@@ -609,7 +697,16 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
 
     const dateInput = form.querySelector('#modal-date-input');
     const date = (dateInput && dateInput.value) ? dateInput.value : new Date().toISOString().slice(0, 10);
-    const time = form.querySelector('input[type="time"]').value;
+
+    const timeSelect = form.querySelector('#modal-time-select');
+    const timeInput = form.querySelector('input[type="time"]');
+    const time = timeSelect ? timeSelect.value : (timeInput ? timeInput.value : '');
+
+    if (!time) {
+      alert('Selecione um horário disponível.');
+      return;
+    }
+
     const clientNameInput = form.querySelector('input[required]') || form.querySelector('input[type="text"]');
     const clientName = clientNameInput ? clientNameInput.value : 'Cliente';
 
@@ -639,6 +736,99 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
   }
 });
 
+function timeToMinutes(hhmm) {
+  const [h, m] = String(hhmm || '00:00').split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function minutesToTime(totalMin) {
+  const h = String(Math.floor(totalMin / 60)).padStart(2, '0');
+  const m = String(totalMin % 60).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+async function refreshModalTimeSlots() {
+  const form = document.getElementById('bookingForm');
+  if (!form) return;
+
+  const timeInput = form.querySelector('input[type="time"]');
+  const dateInput = form.querySelector('#modal-date-input');
+  const serviceSelect = form.querySelector('#modal-service-select');
+  const proSelect = form.querySelector('#modal-professional-select');
+
+  if (!timeInput || !dateInput) return;
+
+  let timeSelect = form.querySelector('#modal-time-select');
+  if (!timeSelect) {
+    timeSelect = document.createElement('select');
+    timeSelect.id = 'modal-time-select';
+    timeSelect.style.cssText = timeInput.style.cssText || 'width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:6px;background:#fff;';
+    if (timeInput.className) timeSelect.className = timeInput.className;
+    timeInput.style.display = 'none';
+    timeInput.required = false;
+    timeInput.parentElement.insertBefore(timeSelect, timeInput);
+  }
+
+  const selectedDate = dateInput.value;
+  if (!selectedDate) return;
+
+  const openHour = document.getElementById('cfg-open-hour')?.value || window.catalog?.open_hour || '09:00';
+  const closeHour = document.getElementById('cfg-close-hour')?.value || window.catalog?.close_hour || '22:00';
+  const openMin = timeToMinutes(openHour);
+  const closeMin = timeToMinutes(closeHour);
+  const stepMin = 45;
+
+  const selectedServiceId = Number(serviceSelect?.value || 0);
+  const serviceObj = window.catalog?.services?.find(s => Number(s.id) === selectedServiceId);
+  const durationMin = Number(serviceObj?.duration_minutes) || 45;
+  const proId = proSelect?.value ? Number(proSelect.value) : null;
+
+  const now = new Date();
+  const todayLocalStr = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const isToday = selectedDate === todayLocalStr;
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  let busySlots = [];
+  try {
+    const appts = await api(`/api/appointments?date=${encodeURIComponent(selectedDate)}`);
+    if (Array.isArray(appts)) {
+      busySlots = appts
+        .filter(a => a.status !== 'cancelled' && (!proId || !a.professional_id || Number(a.professional_id) === proId))
+        .map(a => {
+          const startStr = String(a.start_at || '').slice(11, 16);
+          const sMin = timeToMinutes(startStr);
+          const dur = Number(a.duration_minutes) || 45;
+          return { start_minutes: sMin, end_minutes: sMin + dur };
+        });
+    }
+  } catch (_) {
+    busySlots = [];
+  }
+
+  const options = [];
+  for (let startMin = openMin; startMin + durationMin <= closeMin; startMin += stepMin) {
+    if (isToday && startMin <= nowMinutes) continue;
+    const endMin = startMin + durationMin;
+    const overlaps = busySlots.some(b => startMin < b.end_minutes && endMin > b.start_minutes);
+    if (!overlaps) {
+      options.push(minutesToTime(startMin));
+    }
+  }
+
+  if (options.length === 0) {
+    timeSelect.innerHTML = '<option value="">Sem horários disponíveis</option>';
+    timeInput.value = '';
+    return;
+  }
+
+  timeSelect.innerHTML = options.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+  timeInput.value = timeSelect.value;
+
+  timeSelect.onchange = () => {
+    timeInput.value = timeSelect.value;
+  };
+}
+
 async function populateBookingModal(prefillClient = null) {
   try {
     const dateInput = document.getElementById('modal-date-input');
@@ -650,6 +840,8 @@ async function populateBookingModal(prefillClient = null) {
       api('/api/admin/catalog'),
       api('/api/clients').catch(() => []),
     ]);
+
+    window.catalog = catalog;
 
     const serviceSelect = document.getElementById('modal-service-select');
     const professionalSelect = document.getElementById('modal-professional-select');
@@ -702,10 +894,18 @@ async function populateBookingModal(prefillClient = null) {
         clientPicker.value = String(prefillClient.id);
       }
     }
+
+    await refreshModalTimeSlots();
   } catch (e) {
     console.error('Erro ao carregar catálogo/clientes para o modal:', e);
   }
 }
+
+document.getElementById('bookingForm')?.addEventListener('change', (e) => {
+  if (e.target.matches('#modal-date-input, #modal-service-select, #modal-professional-select')) {
+    refreshModalTimeSlots();
+  }
+});
 
 // Carregar Profissionais na aba Gestão
 async function loadProfessionalsPage() {

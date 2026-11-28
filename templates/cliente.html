@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#171717"><meta name="description" content="Agende seu próximo momento no Studio Lumière.">
-  <title>Agende | Studio Lumière</title><link rel="stylesheet" href="/static/styles.css">
+  <title>Agende | SalonFlow</title><link rel="stylesheet" href="/static/styles.css">
 </head>
 <body class="client-body">
-  <header class="client-header"><a class="brand client-brand" href="cliente.html"><span class="brand-mark">S</span><span><strong>studio lumière</strong><small>BELEZA NO SEU TEMPO</small></span></a><a href="index.html" class="back-link">Área da equipe ↗</a></header>
+  <header class="client-header"><a class="brand client-brand" href="cliente.html"><span class="brand-mark">S</span><span><strong>SalonFlow</strong><small>BELEZA NO SEU TEMPO</small></span></a><a href="index.html" class="back-link">Área da equipe ↗</a></header>
   <main class="booking-layout">
     <section class="booking-intro"><p class="eyebrow">STUDIO LUMIÈRE · UNIDADE CENTRO</p><h1>Seu próximo momento<br><em>começa aqui.</em></h1><p>Escolha seu serviço, encontre o melhor horário e deixe o resto com a gente.</p><div class="intro-detail"><span>✳</span><div><b>Um cuidado pensado para você</b><small>Agendamento simples, rápido e sem complicação.</small></div></div></section>
     <section class="booking-card">
@@ -29,6 +29,7 @@
         <div class="time-grid"><label><input type="radio" name="time" value="09:00" checked><span>09:00</span></label><label><input type="radio" name="time" value="10:30"><span>10:30</span></label><label><input type="radio" name="time" value="13:00"><span>13:00</span></label><label><input type="radio" name="time" value="14:30"><span>14:30</span></label><label><input type="radio" name="time" value="16:00"><span>16:00</span></label><label><input type="radio" name="time" value="17:30"><span>17:30</span></label></div>
         <label class="date-label">Seu nome<input id="clientName" placeholder="Nome completo" required></label>
         <label class="date-label">WhatsApp<input id="clientPhone" placeholder="(00) 00000-0000" required></label>
+        <label class="date-label">E-mail<input id="clientEmail" placeholder="seu.email@exemplo.com" required></label>
         <div class="button-row"><button class="secondary-button" data-back="2">Voltar</button><button class="primary-button" id="confirmBooking">Confirmar agendamento</button></div>
       </div>
       <div class="booking-success hidden" id="bookingSuccess"><div class="success-mark">✓</div><p class="eyebrow">SOLICITAÇÃO REGISTRADA</p><h2>Seu horário está reservado!</h2><p>Esta é uma confirmação demonstrativa. Na versão conectada, você receberá a validação por WhatsApp ou e-mail.</p><div class="success-summary" id="successSummary"></div><button class="secondary-button" onclick="location.reload()">Fazer novo agendamento</button></div>

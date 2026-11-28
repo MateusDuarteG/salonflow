@@ -192,7 +192,8 @@ def login_page():
         return redirect(url_for("home"))
     return render_template("login.html")
 
-
+@app.get("/cliente.html")
+@app.get("/cliente")
 @app.get("/agendar")
 def public_booking_page():
     return render_template("cliente.html")
@@ -868,22 +869,73 @@ def api_update_settings():
         "user_name": user.name,
     })
 
+@app.get("/api/public/busy-slots")
+def api_public_busy_slots():
+    unit_slug = request.args.get("unit", "").strip()
+    date_str = request.args.get("date", "").strip()
+    professional_id = request.args.get("professional_id", type=int)
+
+    if not date_str:
+        return jsonify({"error": "Parâmetro date é obrigatório."}), 400
+
+    if unit_slug:
+        unit = Unit.query.filter_by(slug=unit_slug, active=True).first()
+    else:
+        unit = (
+            Unit.query.filter_by(slug="studio-lumiere-centro", active=True).first()
+            or Unit.query.filter_by(active=True).order_by(Unit.id.asc()).first()
+        )
+    if not unit:
+        return jsonify({"error": "Unidade não encontrada."}), 404
+
+    day_start = datetime.strptime(f"{date_str} 00:00:00", "%Y-%m-%d %H:%M:%S")
+    day_end = day_start + timedelta(days=1)
+
+    query = Appointment.query.filter(
+        Appointment.company_id == unit.company_id,
+        Appointment.unit_id == unit.id,
+        Appointment.start_at >= day_start,
+        Appointment.start_at < day_end,
+        Appointment.status != "cancelled",
+    )
+    if professional_id:
+        query = query.filter(Appointment.professional_id == professional_id)
+
+    busy = []
+    for appt in query.all():
+        start_dt = appt.start_at
+        end_dt = appt.end_at or (start_dt + timedelta(minutes=30))
+        busy.append({
+            "start": start_dt.strftime("%H:%M"),
+            "end": end_dt.strftime("%H:%M"),
+            "start_minutes": start_dt.hour * 60 + start_dt.minute,
+            "end_minutes": end_dt.hour * 60 + end_dt.minute,
+            "professional_id": appt.professional_id,
+        })
+
+    return jsonify({"date": date_str, "busy_slots": busy})
 
 @app.get("/api/public/catalog")
 def api_public_catalog():
-    unit_slug = request.args.get("unit", "studio-lumiere-centro")
-    unit = Unit.query.filter_by(slug=unit_slug, active=True).first()
+    unit_slug = request.args.get("unit", "").strip()
+    if unit_slug:
+        unit = Unit.query.filter_by(slug=unit_slug, active=True).first()
+    else:
+        unit = Unit.query.filter_by(slug="studio-lumiere-centro", active=True).first() or Unit.query.filter_by(active=True).order_by(Unit.id.asc()).first()
     if not unit:
         return jsonify({"error": "Unidade não encontrada."}), 404
+    company = db.session.get(Company, unit.company_id)
     services = Service.query.filter_by(company_id=unit.company_id, unit_id=unit.id, active=True).all()
     professionals = Professional.query.filter_by(company_id=unit.company_id, unit_id=unit.id, active=True).all()
     return jsonify({
+        "company_name": company.name if company else "",
+        "unit_name": unit.name,
+        "unit_slug": unit.slug,
         "unit": {"name": unit.name, "slug": unit.slug},
         "services": [{"id": s.id, "name": s.name, "duration_minutes": s.duration_minutes,
                       "price": s.price_cents / 100} for s in services],
         "professionals": [{"id": p.id, "name": p.name, "specialty": p.specialty} for p in professionals],
     })
-
 
 @app.post("/api/public/bookings")
 def api_public_booking():
