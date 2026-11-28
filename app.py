@@ -618,6 +618,40 @@ def api_create_service():
     db.session.commit()
     return jsonify({"id": service.id, "name": service.name}), 201
 
+@app.delete("/api/services/<int:service_id>")
+@login_required
+def api_delete_service(service_id):
+    service = scoped_query(Service).filter_by(id=service_id).first()
+    if not service:
+        return jsonify({"error": "Serviço não encontrado."}), 404
+
+    has_appointments = scoped_query(Appointment).filter_by(service_id=service.id).first() is not None
+    if has_appointments:
+        service.active = False
+        db.session.commit()
+        return jsonify({"ok": True, "archived": True, "message": "Serviço arquivado para preservar histórico de agendamentos."})
+
+    db.session.delete(service)
+    db.session.commit()
+    return jsonify({"ok": True, "deleted": True})
+
+
+@app.delete("/api/professionals/<int:professional_id>")
+@login_required
+def api_delete_professional(professional_id):
+    pro = scoped_query(Professional).filter_by(id=professional_id).first()
+    if not pro:
+        return jsonify({"error": "Profissional não encontrado."}), 404
+
+    has_appointments = scoped_query(Appointment).filter_by(professional_id=pro.id).first() is not None
+    if has_appointments:
+        pro.active = False
+        db.session.commit()
+        return jsonify({"ok": True, "archived": True, "message": "Profissional inativado para preservar histórico de atendimentos."})
+
+    db.session.delete(pro)
+    db.session.commit()
+    return jsonify({"ok": True, "deleted": True})
 
 @app.get("/api/clients")
 @login_required

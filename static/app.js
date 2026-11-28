@@ -592,103 +592,201 @@ const modal=document.getElementById('modal');
 document.getElementById('closeModal').addEventListener('click',()=>modal.classList.remove('open'));
 modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open')});
 
-document.getElementById('bookingForm').addEventListener('submit',async e=>{
+document.getElementById('bookingForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const form=e.target;
-  try{
+  const form = e.target;
+  try {
     const serviceSelect = form.querySelector('#modal-service-select');
     const professionalSelect = form.querySelector('#modal-professional-select');
-    
+
     const service_id = serviceSelect ? Number(serviceSelect.value) : null;
     const professional_id = professionalSelect ? Number(professionalSelect.value) : null;
-    
+
     if (!service_id || !professional_id) {
       alert('Selecione um serviço e um profissional válidos.');
       return;
     }
 
     const dateInput = form.querySelector('#modal-date-input');
-    const date = (dateInput && dateInput.value) ? dateInput.value : new Date().toISOString().slice(0,10);
+    const date = (dateInput && dateInput.value) ? dateInput.value : new Date().toISOString().slice(0, 10);
     const time = form.querySelector('input[type="time"]').value;
     const clientNameInput = form.querySelector('input[required]') || form.querySelector('input[type="text"]');
     const clientName = clientNameInput ? clientNameInput.value : 'Cliente';
 
-    await api('/api/appointments',{method:'POST',body:JSON.stringify({
-      client_name: clientName,
-      phone: '34999990099',
-      service_id: service_id,
-      professional_id: professional_id,
-      start_at: `${date}T${time}:00`
-    })});
-    
+    const phoneInput = form.querySelector('input[type="tel"]') || [...form.querySelectorAll('input')].find(i => i.placeholder?.toLowerCase().includes('telefone') || i.placeholder?.toLowerCase().includes('whats'));
+    const pickerOpt = document.getElementById('modal-client-picker')?.selectedOptions?.[0];
+    const resolvedPhone = (phoneInput && phoneInput.value.trim()) || (pickerOpt?.dataset?.phone) || '34999990099';
+
+    await api('/api/appointments', {
+      method: 'POST',
+      body: JSON.stringify({
+        client_name: clientName,
+        phone: resolvedPhone,
+        service_id: service_id,
+        professional_id: professional_id,
+        start_at: `${date}T${time}:00`
+      })
+    });
+
     modal.classList.remove('open');
     form.reset();
     await loadDashboard();
     await loadKanban();
     await loadAgenda5Days();
     alert('Agendamento salvo no banco de dados!');
-  }catch(err){alert(err.message);}
+  } catch (err) {
+    alert(err.message);
+  }
 });
 
-async function populateBookingModal() {
+async function populateBookingModal(prefillClient = null) {
   try {
     const dateInput = document.getElementById('modal-date-input');
     if (dateInput && !dateInput.value) {
       dateInput.value = new Date().toISOString().slice(0, 10);
     }
 
-    const catalog = await api('/api/admin/catalog');
+    const [catalog, clients] = await Promise.all([
+      api('/api/admin/catalog'),
+      api('/api/clients').catch(() => []),
+    ]);
+
     const serviceSelect = document.getElementById('modal-service-select');
     const professionalSelect = document.getElementById('modal-professional-select');
-    
+
     if (serviceSelect) {
-      serviceSelect.innerHTML = catalog.services && catalog.services.length > 0 
-        ? catalog.services.map(s => `<option value="${s.id}">${s.name} - R$ ${s.price}</option>`).join('') 
+      serviceSelect.innerHTML = catalog.services && catalog.services.length > 0
+        ? catalog.services.map(s => `<option value="${s.id}">${escapeHtml(s.name)} - R$ ${s.price}</option>`).join('')
         : '<option value="">Nenhum serviço cadastrado nesta unidade</option>';
     }
-    
+
     if (professionalSelect) {
-      professionalSelect.innerHTML = catalog.professionals && catalog.professionals.length > 0 
-        ? catalog.professionals.map(p => `<option value="${p.id}">${p.name} (${p.specialty || 'Geral'})</option>`).join('') 
+      professionalSelect.innerHTML = catalog.professionals && catalog.professionals.length > 0
+        ? catalog.professionals.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (${escapeHtml(p.specialty || 'Geral')})</option>`).join('')
         : '<option value="">Nenhum profissional cadastrado nesta unidade</option>';
     }
-  } catch(e) {
-    console.error("Erro ao carregar catálogo para o modal:", e);
+
+    const form = document.getElementById('bookingForm');
+    const clientNameInput = form?.querySelector('input[required]') || form?.querySelector('input[type="text"]');
+    const phoneInput = form?.querySelector('input[type="tel"]') || [...(form?.querySelectorAll('input') || [])].find(i => i.placeholder?.toLowerCase().includes('telefone') || i.placeholder?.toLowerCase().includes('whats'));
+
+    let clientPicker = document.getElementById('modal-client-picker');
+    if (!clientPicker && clientNameInput && clientNameInput.parentElement) {
+      clientPicker = document.createElement('select');
+      clientPicker.id = 'modal-client-picker';
+      clientPicker.style.cssText = 'width:100%;padding:8px;margin-bottom:8px;border:1px solid #ddd;border-radius:6px;background:#fff;';
+      clientNameInput.parentElement.insertBefore(clientPicker, clientNameInput);
+
+      clientPicker.addEventListener('change', () => {
+        const selectedOpt = clientPicker.selectedOptions[0];
+        if (!selectedOpt || !selectedOpt.value) return;
+        clientNameInput.value = selectedOpt.dataset.name || '';
+        if (phoneInput && selectedOpt.dataset.phone) {
+          phoneInput.value = selectedOpt.dataset.phone;
+        }
+      });
+    }
+
+    if (clientPicker) {
+      const list = Array.isArray(clients) ? clients : [];
+      clientPicker.innerHTML = '<option value="">— Selecionar cliente cadastrado (ou digitar abaixo) —</option>' +
+        list.map(c => `<option value="${c.id}" data-name="${escapeHtml(c.name)}" data-phone="${escapeHtml(c.phone || '')}">${escapeHtml(c.name)}${c.phone ? ` (${escapeHtml(c.phone)})` : ''}</option>`).join('');
+    }
+
+    if (prefillClient && clientNameInput) {
+      clientNameInput.value = prefillClient.name || '';
+      if (phoneInput && prefillClient.phone) {
+        phoneInput.value = prefillClient.phone;
+      }
+      if (clientPicker && prefillClient.id) {
+        clientPicker.value = String(prefillClient.id);
+      }
+    }
+  } catch (e) {
+    console.error('Erro ao carregar catálogo/clientes para o modal:', e);
   }
 }
 
 // Carregar Profissionais na aba Gestão
 async function loadProfessionalsPage() {
   const container = document.getElementById('professional-list-container');
-  if(!container) return;
+  if (!container) return;
   try {
     const pros = await api('/api/professionals');
-    if(pros.length === 0) {
+    if (pros.length === 0) {
       container.innerHTML = '<p>Nenhum profissional cadastrado nesta unidade. Clique em "Adicionar profissional".</p>';
       return;
     }
-    container.innerHTML = pros.map(p => `<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee;"><b>${escapeHtml(p.name)}</b><span>${escapeHtml(p.specialty || 'Geral')}</span></div>`).join('');
-  } catch(e) {
+    container.innerHTML = pros.map(p => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #eee;gap:12px;">
+        <div>
+          <b>${escapeHtml(p.name)}</b>
+          <br>
+          <small style="color:#666;">${escapeHtml(p.specialty || 'Geral')}</small>
+        </div>
+        <button type="button" class="subtle-button delete-pro-btn" data-id="${p.id}" data-name="${escapeHtml(p.name)}" style="color:#b91c1c;border-color:#fecaca;">Excluir</button>
+      </div>
+    `).join('');
+
+    container.querySelectorAll('.delete-pro-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const name = btn.dataset.name || 'este profissional';
+        if (!confirm(`Deseja realmente excluir "${name}"?`)) return;
+        try {
+          const res = await api(`/api/professionals/${id}`, { method: 'DELETE' });
+          await loadProfessionalsPage();
+          await loadDashboard();
+          alert(res.message || 'Profissional removido com sucesso!');
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    });
+  } catch (e) {
     container.innerHTML = '<p>Erro ao carregar profissionais.</p>';
   }
 }
 
-// Carregar Serviços na aba Gestão
 async function loadServicesPage() {
   const container = document.getElementById('service-list-container');
-  if(!container) return;
+  if (!container) return;
   try {
     const services = await api('/api/services');
-    if(services.length === 0) {
+    if (services.length === 0) {
       container.innerHTML = '<p>Nenhum serviço cadastrado nesta unidade. Clique em "Novo serviço".</p>';
       return;
     }
-    container.innerHTML = services.map(s => `<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee;"><b>${escapeHtml(s.name)}</b><span>${s.duration_minutes} min — R$ ${s.price}</span></div>`).join('');
-  } catch(e) {
+    container.innerHTML = services.map(s => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #eee;gap:12px;">
+        <div>
+          <b>${escapeHtml(s.name)}</b>
+          <br>
+          <small style="color:#666;">${s.duration_minutes} min — ${money(s.price)}</small>
+        </div>
+        <button type="button" class="subtle-button delete-service-btn" data-id="${s.id}" data-name="${escapeHtml(s.name)}" style="color:#b91c1c;border-color:#fecaca;">Excluir</button>
+      </div>
+    `).join('');
+
+    container.querySelectorAll('.delete-service-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const name = btn.dataset.name || 'este serviço';
+        if (!confirm(`Deseja realmente excluir o serviço "${name}"?`)) return;
+        try {
+          const res = await api(`/api/services/${id}`, { method: 'DELETE' });
+          await loadServicesPage();
+          await loadDashboard();
+          alert(res.message || 'Serviço removido com sucesso!');
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    });
+  } catch (e) {
     container.innerHTML = '<p>Erro ao carregar serviços.</p>';
   }
 }
-
 // Carregar Unidades na aba Gestão
 async function loadUnitsPage() {
   const container = document.getElementById('unit-list-container');
@@ -923,23 +1021,41 @@ document.getElementById('serviceForm').addEventListener('submit', async e => {
 // Carregar Clientes na aba Relacionamento
 async function loadClientsPage() {
   const container = document.getElementById('client-list-container');
-  if(!container) return;
+  if (!container) return;
   try {
     const clients = await api('/api/clients');
-    if(clients.length === 0) {
+    if (!clients || clients.length === 0) {
       container.innerHTML = '<p>Nenhum cliente cadastrado. Clique em "Novo cliente".</p>';
       return;
     }
+
     container.innerHTML = clients.map(c => `
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #eee;">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #eee;gap:12px;">
         <div>
-          <b>${escapeHtml(c.name)}</b><br>
-          <small style="color:#666;">📱 ${escapeHtml(c.phone)} ${c.email ? '· ✉️ ' + escapeHtml(c.email) : ''}</small>
+          <b>${escapeHtml(c.name)}</b>
+          <br>
+          <small style="color:#666;">${c.phone ? '📱 ' + escapeHtml(c.phone) : ''}${c.phone && c.email ? ' · ' : ''}${c.email ? '✉️ ' + escapeHtml(c.email) : ''}</small>
         </div>
-        <span class="tag" style="background:#eef; color:#339; padding:4px 8px; border-radius:4px; font-size:11px;">Ativo</span>
+        <button type="button" class="primary-button schedule-client-btn" data-id="${c.id}" data-name="${escapeHtml(c.name)}" data-phone="${escapeHtml(c.phone || '')}" style="padding:8px 14px;font-size:13px;">Agendar</button>
       </div>
     `).join('');
-  } catch(e) {
+
+    container.querySelectorAll('.schedule-client-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const clientData = {
+          id: btn.dataset.id,
+          name: btn.dataset.name || '',
+          phone: btn.dataset.phone || '',
+        };
+        const dateInput = document.getElementById('modal-date-input');
+        if (dateInput) {
+          dateInput.value = new Date().toISOString().slice(0, 10);
+        }
+        await populateBookingModal(clientData);
+        modal.classList.add('open');
+      });
+    });
+  } catch (e) {
     container.innerHTML = '<p>Erro ao carregar clientes.</p>';
   }
 }
