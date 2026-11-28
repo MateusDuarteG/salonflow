@@ -180,12 +180,57 @@ async function refreshActiveViews() {
   }
 })();
 
+function applyDeltaBadge(card, deltaObj) {
+  if (!card || !deltaObj) return;
+  const badge = card.querySelector('small.positive, small.warning-text, small.muted');
+  if (!badge) return;
+  badge.classList.remove('positive', 'warning-text', 'muted');
+  if (deltaObj.direction === 'up' || deltaObj.direction === 'new') {
+    badge.classList.add('positive');
+  } else if (deltaObj.direction === 'down') {
+    badge.classList.add('warning-text');
+  } else {
+    badge.classList.add('muted');
+  }
+  badge.textContent = deltaObj.label || '';
+}
+
+function updateBarSeries(container, values) {
+  if (!container || !Array.isArray(values) || values.length === 0) return;
+  const bars = container.querySelectorAll('i');
+  if (!bars.length) return;
+  const maxVal = Math.max(...values, 0);
+  bars.forEach((bar, idx) => {
+    const val = Number(values[idx] || 0);
+    if (maxVal <= 0 || val <= 0) {
+      bar.style.height = '12%';
+      bar.style.opacity = '0.35';
+    } else {
+      const pct = Math.max(18, Math.round((val / maxVal) * 100));
+      bar.style.height = `${pct}%`;
+      bar.style.opacity = '1';
+    }
+  });
+}
+
 async function loadDashboard() {
   const data = await api('/api/dashboard');
   setStat('Agendamentos hoje', data.appointments_today);
   setStat('Em atendimento', String(data.in_progress).padStart(2, '0'));
   setStat('Faturamento previsto', money(data.revenue_forecast ?? data.revenue_completed));
   setStat('Confirmações pendentes', String(data.pending).padStart(2, '0'));
+
+  const todayCard = [...document.querySelectorAll('.stat-card')].find(c => c.querySelector('.stat-top')?.innerText.includes('Agendamentos hoje'));
+  if (todayCard) {
+    applyDeltaBadge(todayCard, data.appointments_delta);
+    updateBarSeries(todayCard.querySelector('.mini-bars'), data.appointments_series);
+  }
+
+  const revenueCard = [...document.querySelectorAll('.stat-card')].find(c => c.querySelector('.stat-top')?.innerText.includes('Faturamento previsto'));
+  if (revenueCard) {
+    applyDeltaBadge(revenueCard, data.revenue_delta);
+    updateBarSeries(revenueCard.querySelector('.sparkline'), data.revenue_series);
+  }
 
   const inProgressCard = [...document.querySelectorAll('.stat-card')].find(c => c.querySelector('.stat-top')?.innerText.includes('Em atendimento'));
   if (inProgressCard) {
@@ -201,24 +246,32 @@ async function loadDashboard() {
 
   const pendingCard = [...document.querySelectorAll('.stat-card')].find(c => c.querySelector('.stat-top')?.innerText.includes('Confirmações pendentes'));
   if (pendingCard) {
-    const warnEl = pendingCard.querySelector('small.warning-text');
+    const warnEl = pendingCard.querySelector('small.warning-text, small.muted, small.positive');
     if (warnEl) {
-      warnEl.textContent = Number(data.pending || 0) > 0 ? 'Precisam de atenção' : 'Tudo em dia';
+      warnEl.textContent = Number(data.pending || 0) > 0 ? 'Precisam de atenção ' : 'Tudo em dia ';
+      warnEl.style.marginRight = '6px';
     }
   }
 
   try {
     const team = await api(`/api/professionals${data.unit_id ? `?unit_id=${data.unit_id}` : ''}`);
     const teamContainer = document.getElementById('team-container');
+    const occupiedIds = new Set(data.occupied_professional_ids || []);
     if (teamContainer) {
       if (team && team.length > 0) {
-        teamContainer.innerHTML = team.map(p => `
-          <div class="team-row">
-            <div class="avatar team-a">${initials(p.name)}</div>
-            <div class="team-info"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.specialty || 'Profissional')}</small></div>
-            <span class="availability"><i></i> Ativo</span>
-          </div>
-        `).join('');
+        teamContainer.innerHTML = team.map(p => {
+          const isBusy = occupiedIds.has(p.id);
+          const badgeStyle = isBusy ? 'color:#b45309;' : '';
+          const dotStyle = isBusy ? 'background:#f59e0b;' : '';
+          const statusText = isBusy ? 'Em atendimento' : 'Ativo';
+          return `
+            <div class="team-row">
+              <div class="avatar team-a">${initials(p.name)}</div>
+              <div class="team-info"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.specialty || 'Profissional')}</small></div>
+              <span class="availability" style="${badgeStyle}"><i style="${dotStyle}"></i> ${statusText}</span>
+            </div>
+          `;
+        }).join('');
       } else {
         teamContainer.innerHTML = '<p class="subheading">Nenhum profissional cadastrado nesta unidade.</p>';
       }
@@ -269,13 +322,31 @@ async function loadDashboard() {
   const noticePanel = document.querySelector('#dashboard .notice-panel');
   if (noticePanel) {
     const pCount = Number(data.pending || 0);
+    const today5hCount = Number(data.pending_today_5h || 0);
+    const futureCount = Number(data.pending_future || 0);
     const h2 = noticePanel.querySelector('h2');
     const p = noticePanel.querySelector('p');
-    if (h2) h2.textContent = pCount > 0 ? 'Seu dia está fluindo bem!' : 'Agenda sob controle!';
+    const actionLink = noticePanel.querySelector('[data-go]');
+
+    if (h2) {
+      h2.textContent = pCount > 0 ? 'Seu dia está fluindo bem!' : 'Agenda sob controle!';
+    }
+
     if (p) {
-      p.textContent = pCount > 0
-        ? `Você tem ${pCount} ${pCount === 1 ? 'confirmação pendente' : 'confirmações pendentes'}. Uma rápida revisão ajuda a evitar horários ociosos na agenda.`
-        : 'Nenhuma confirmação pendente no momento. Aproveite para acompanhar os atendimentos do dia.';
+      if (pCount > 0) {
+        const parts = [];
+        if (today5hCount > 0) parts.push(`${today5hCount} hoje (5h+)`);
+        if (futureCount > 0) parts.push(`${futureCount} nos próximos dias`);
+        const breakdown = parts.length > 0 ? ` (${parts.join(' e ')})` : '';
+        p.textContent = `Você tem ${pCount} ${pCount === 1 ? 'confirmação pendente' : 'confirmações pendentes'}${breakdown}. Uma rápida revisão ajuda a evitar horários ociosos na agenda.`;
+      } else {
+        p.textContent = 'Nenhuma confirmação pendente no momento. Aproveite para acompanhar os atendimentos do dia.';
+      }
+    }
+
+    if (actionLink) {
+      actionLink.dataset.go = 'agenda';
+      actionLink.textContent = 'Revisar agenda →';
     }
   }
 

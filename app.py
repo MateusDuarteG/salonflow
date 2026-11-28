@@ -293,7 +293,6 @@ def api_me():
     user = current_user()
     return jsonify({"id": user.id, "name": user.name, "email": user.email, "role": user.role, "unit_id": user.unit_id})
 
-
 @app.get("/api/dashboard")
 @login_required
 def api_dashboard():
@@ -303,7 +302,8 @@ def api_dashboard():
     if not current_unit:
         current_unit = scoped_query(Unit).filter_by(active=True).order_by(Unit.id.asc()).first()
 
-    today = datetime.now().date()
+    now = datetime.now()
+    today = now.date()
     start = datetime.combine(today, datetime.min.time())
     end = start + timedelta(days=1)
 
@@ -313,13 +313,115 @@ def api_dashboard():
     appointments = q.order_by(Appointment.start_at.asc()).all()
 
     non_cancelled = [a for a in appointments if a.status != "cancelled"]
-    in_progress_list = [a for a in appointments if a.status == "in_progress"]
+
+    # Em atendimento / profissionais ocupados:
+    # conta status 'in_progress' OU agendamentos dentro da janela de horário ativa (start_at <= now < end_at)
+    in_progress_list = []
+    occupied_pro_ids = set()
+    for a in non_cancelled:
+        if a.status == "completed":
+            continue
+        duration_mins = (a.service.duration_minutes if a.service and a.service.duration_minutes else 30)
+        end_at = a.start_at + timedelta(minutes=duration_mins)
+        is_active_now = (a.status == "in_progress") or (a.start_at <= now < end_at)
+        if is_active_now:
+            in_progress_list.append(a)
+            if a.professional_id:
+                occupied_pro_ids.add(a.professional_id)
+
     active_count = len(in_progress_list)
-    occupied_pros = len({a.professional_id for a in in_progress_list if a.professional_id})
-    pending_count = sum(1 for a in appointments if a.status in ("pending", "requested"))
+    occupied_pros = len(occupied_pro_ids)
+
+    # Confirmações pendentes:
+    # 1) Hoje com antecedência >= 5h (ainda não iniciados/finalizados/cancelados)
+    # 2) Dias seguintes (futuros, não finalizados/cancelados)
+    five_hours_ahead = now + timedelta(hours=5)
+    ignored_statuses = {"completed", "in_progress", "cancelled"}
+
+    today_pending_5h = sum(
+        1 for a in appointments
+        if a.status not in ignored_statuses and a.start_at >= five_hours_ahead
+    )
+
+    future_q = scoped_query(Appointment).filter(
+        Appointment.start_at >= end,
+        Appointment.status.notin_(list(ignored_statuses)),
+    )
+    if current_unit:
+        future_q = future_q.filter_by(unit_id=current_unit.id)
+    future_pending_count = future_q.count()
+
+    pending_count = today_pending_5h + future_pending_count
 
     revenue_completed = sum(a.service.price_cents for a in appointments if a.status == "completed") / 100
     revenue_forecast = sum(a.service.price_cents for a in non_cancelled) / 100
+    appointments_today_count = len(non_cancelled)
+
+    # Mesmo dia da semana passada (7 dias atrás) para comparação real
+    last_week_start = start - timedelta(days=7)
+    last_week_end = last_week_start + timedelta(days=1)
+    lw_q = scoped_query(Appointment).filter(
+        Appointment.start_at >= last_week_start,
+        Appointment.start_at < last_week_end,
+        Appointment.status != "cancelled",
+    )
+    if current_unit:
+        lw_q = lw_q.filter_by(unit_id=current_unit.id)
+    lw_appointments = lw_q.all()
+    lw_count = len(lw_appointments)
+    lw_revenue = sum(a.service.price_cents for a in lw_appointments) / 100
+
+    def calc_delta(curr_val, prev_val):
+        if prev_val <= 0:
+            if curr_val > 0:
+                return {"percent": None, "direction": "new", "label": "Novo vs. semana passada"}
+            return {"percent": 0, "direction": "flat", "label": "0% vs. semana passada"}
+        diff_pct = round(((curr_val - prev_val) / prev_val) * 100, 1)
+        if diff_pct == int(diff_pct):
+            diff_pct = int(diff_pct)
+        if diff_pct > 0:
+            direction = "up"
+            arrow = "↗"
+            sign = "+"
+        elif diff_pct < 0:
+            direction = "down"
+            arrow = "↘"
+            sign = ""
+        else:
+            direction = "flat"
+            arrow = "→"
+            sign = ""
+        return {
+            "percent": diff_pct,
+            "direction": direction,
+            "label": f"{arrow} {sign}{str(diff_pct).replace('.', ',')}% vs. semana passada",
+        }
+
+    appointments_delta = calc_delta(appointments_today_count, lw_count)
+    revenue_delta = calc_delta(revenue_forecast, lw_revenue)
+
+    # Série dos últimos 7 dias (hoje - 6 dias até hoje) para os mini gráficos
+    series_start = start - timedelta(days=6)
+    series_q = scoped_query(Appointment).filter(
+        Appointment.start_at >= series_start,
+        Appointment.start_at < end,
+        Appointment.status != "cancelled",
+    )
+    if current_unit:
+        series_q = series_q.filter_by(unit_id=current_unit.id)
+    series_appointments = series_q.all()
+
+    counts_by_day = { (today - timedelta(days=offset)): 0 for offset in range(6, -1, -1) }
+    revenue_by_day = { (today - timedelta(days=offset)): 0.0 for offset in range(6, -1, -1) }
+    for a in series_appointments:
+        d_key = a.start_at.date()
+        if d_key in counts_by_day:
+            counts_by_day[d_key] += 1
+            revenue_by_day[d_key] += (a.service.price_cents or 0) / 100
+
+    ordered_days = sorted(counts_by_day.keys())
+    appointments_series = [counts_by_day[d] for d in ordered_days]
+    revenue_series = [round(revenue_by_day[d], 2) for d in ordered_days]
 
     pro_q = scoped_query(Professional).filter_by(active=True)
     if current_unit:
@@ -350,14 +452,21 @@ def api_dashboard():
             top_services.append({"name": s_name, "count": count, "percent": pct})
 
     return jsonify({
-        "appointments_today": len(non_cancelled),
+        "appointments_today": appointments_today_count,
+        "appointments_delta": appointments_delta,
+        "appointments_series": appointments_series,
         "in_progress": active_count,
         "occupied_professionals": occupied_pros,
+        "occupied_professional_ids": list(occupied_pro_ids),
         "total_professionals": total_pros,
         "capacity_percent": capacity_percent,
         "pending": pending_count,
+        "pending_today_5h": today_pending_5h,
+        "pending_future": future_pending_count,
         "revenue_completed": revenue_completed,
         "revenue_forecast": revenue_forecast,
+        "revenue_delta": revenue_delta,
+        "revenue_series": revenue_series,
         "appointments": [appointment_dict(a) for a in appointments],
         "top_services": top_services,
         "company": company.name if company else "",
