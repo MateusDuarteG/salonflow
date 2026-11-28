@@ -357,8 +357,8 @@ async function loadDashboard() {
 }
 
 const columns = [
-  { status: 'arrived', title: 'Chegaram / Confirmados', dot: 'dot-amber' },
-  { status: 'waiting', title: 'Em espera', dot: 'dot-blue' },
+  { status: 'pending', title: 'Solicitados / Pendentes', dot: 'dot-amber' },
+  { status: 'confirmed', title: 'Confirmados', dot: 'dot-blue' },
   { status: 'in_progress', title: 'Em atendimento', dot: 'dot-green' },
   { status: 'completed', title: 'Finalizados', dot: 'dot-gray' },
 ];
@@ -405,7 +405,7 @@ function isPendingReminderCandidate(appt) {
   if (apptDateStr > todayStr) return true;
   if (apptDateStr === todayStr) {
     const diffHours = (startDate.getTime() - now.getTime()) / (1000 * 60 * 60);
-    return diffHours >= 5;
+    return diffHours >= 3;
   }
   return false;
 }
@@ -438,7 +438,11 @@ async function loadKanban(){
   const board=document.querySelector('.kanban-board');
   if(!board)return;
   board.innerHTML=columns.map(col=>{
-    const items=appointments.filter(a=>a.status===col.status || (col.status==='arrived' && ['requested','pending','confirmed'].includes(a.status)));
+    const items = appointments.filter(a => {
+  if (col.status === 'pending') return ['requested', 'pending'].includes(a.status);
+  if (col.status === 'confirmed') return ['confirmed', 'arrived'].includes(a.status);
+  return a.status === col.status;
+});
     return `<div class="kanban-column" data-status="${col.status}"><div class="column-heading"><span><i class="dot ${col.dot}"></i>${col.title}</span><b>${items.length}</b></div><div class="kanban-cards">${items.map(a=>{
       const showWa = isPendingReminderCandidate(a);
       const waPhone = a.client_phone || a.phone || '';
