@@ -745,6 +745,7 @@ def api_get_units():
 @login_required
 def api_create_unit():
     user = current_user()
+    settings = get_or_create_settings(user.company_id)
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()
     city = (data.get("city") or "").strip()
@@ -752,6 +753,20 @@ def api_create_unit():
 
     if not name:
         return jsonify({"error": "Nome da unidade é obrigatório."}), 400
+
+    # Plano base inclui 2 unidades (1 Matriz + 1 Filial). A partir da 3ª exige liberação/pagamento.
+    included_units = max(2, int(settings.included_units or 2))
+    active_units = scoped_query(Unit).filter_by(active=True).count()
+    if active_units >= included_units:
+        return jsonify({
+            "error": (
+                f"Limite do plano atingido: sua assinatura inclui até {included_units} unidades "
+                f"(1 Matriz + 1 Filial). Para liberar uma 2ª filial (3ª unidade), contrate um pacote adicional."
+            ),
+            "upgrade_required": True,
+            "included_units": included_units,
+            "active_units": active_units,
+        }), 402
 
     base_slug = slugify(raw_slug or f"{user.company_id}-{name}")
     slug = base_slug
@@ -788,13 +803,13 @@ def api_select_unit(unit_id):
     db.session.commit()
     return jsonify({"id": unit.id, "name": unit.name, "unit": unit.name})
 
-
 @app.get("/api/settings")
 @login_required
 def api_get_settings():
     user = current_user()
     company = db.session.get(Company, user.company_id)
     settings = get_or_create_settings(user.company_id)
+    included_units = max(2, int(settings.included_units or 2))
     total_units = scoped_query(Unit).filter_by(active=True).count()
     return jsonify({
         "company": {
@@ -812,9 +827,9 @@ def api_get_settings():
         },
         "subscription": {
             "plan_name": settings.plan_name,
-            "included_units": settings.included_units,
+            "included_units": included_units,
             "active_units": total_units,
-            "extra_units": max(0, total_units - settings.included_units),
+            "extra_units": max(0, total_units - included_units),
         },
         "user": {
             "name": user.name,
@@ -822,7 +837,6 @@ def api_get_settings():
             "role": user.role,
         }
     })
-
 
 @app.patch("/api/settings")
 @login_required
@@ -941,44 +955,88 @@ def api_public_catalog():
 def api_public_booking():
     data = request.get_json(silent=True) or {}
     required = ["unit_slug", "client_name", "phone", "service_id", "start_at"]
-    if any(not data.get(k) for k in required):
+    if any(not str(data.get(k) or "").strip() for k in required):
         return jsonify({"error": "Preencha os dados obrigatórios do agendamento."}), 400
+
     unit = Unit.query.filter_by(slug=data["unit_slug"], active=True).first()
     if not unit:
         return jsonify({"error": "Unidade não encontrada."}), 404
-    service = Service.query.filter_by(id=data["service_id"], company_id=unit.company_id,
-                                     unit_id=unit.id, active=True).first()
+
+    service = Service.query.filter_by(
+        id=data["service_id"], company_id=unit.company_id,
+        unit_id=unit.id, active=True
+    ).first()
     if not service:
         return jsonify({"error": "Serviço indisponível nesta unidade."}), 404
+
     professional_id = data.get("professional_id")
     if professional_id:
-        professional = Professional.query.filter_by(id=professional_id, company_id=unit.company_id,
-                                                     unit_id=unit.id, active=True).first()
+        professional = Professional.query.filter_by(
+            id=professional_id, company_id=unit.company_id,
+            unit_id=unit.id, active=True
+        ).first()
     else:
-        professional = Professional.query.filter_by(company_id=unit.company_id, unit_id=unit.id,
-                                                     active=True).first()
+        professional = Professional.query.filter_by(
+            company_id=unit.company_id, unit_id=unit.id,
+            active=True
+        ).first()
     if not professional:
         return jsonify({"error": "Não há profissional disponível para este serviço."}), 409
+
     start_at = parse_local_datetime(data["start_at"])
     end_at = start_at + timedelta(minutes=service.duration_minutes)
     if has_conflict(professional.id, start_at, end_at):
         return jsonify({"error": "Este horário acabou de ficar indisponível. Escolha outro."}), 409
-    client = Client.query.filter_by(company_id=unit.company_id, phone=data["phone"]).first()
+
+    client_name = str(data["client_name"]).strip()
+    phone_raw = str(data["phone"]).strip()
+    phone_digits = "".join(ch for ch in phone_raw if ch.isdigit()) or phone_raw
+    email = str(data.get("email") or "").strip().lower() or None
+
+    # Procura cliente pelo telefone (ou dígitos) E mesmo nome (case-insensitive)
+    existing_clients = Client.query.filter_by(company_id=unit.company_id).all()
+    client = next(
+        (
+            c for c in existing_clients
+            if ("".join(ch for ch in (c.phone or "") if ch.isdigit()) == phone_digits)
+            and (c.name or "").strip().lower() == client_name.lower()
+        ),
+        None
+    )
+
     if not client:
-        client = Client(company_id=unit.company_id, name=data["client_name"], phone=data["phone"])
+        client = Client(
+            company_id=unit.company_id,
+            name=client_name,
+            phone=phone_raw,
+            email=email
+        )
         db.session.add(client)
         db.session.flush()
-    appointment = Appointment(company_id=unit.company_id, unit_id=unit.id, client_id=client.id,
-                              professional_id=professional.id, service_id=service.id,
-                              start_at=start_at, end_at=end_at, status="requested")
+    else:
+        if email and not client.email:
+            client.email = email
+        if phone_raw and not client.phone:
+            client.phone = phone_raw
+
+    appointment = Appointment(
+        company_id=unit.company_id,
+        unit_id=unit.id,
+        client_id=client.id,
+        professional_id=professional.id,
+        service_id=service.id,
+        start_at=start_at,
+        end_at=end_at,
+        status="requested"
+    )
     db.session.add(appointment)
     db.session.commit()
+
     return jsonify({
         "message": "Solicitação de agendamento recebida.",
         "appointment": appointment_dict(appointment),
         "confirmation_status": "requested"
     }), 201
-
 
 def seed_demo():
     if Company.query.filter_by(slug="studio-lumiere").first():

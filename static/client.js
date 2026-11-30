@@ -205,6 +205,7 @@ document.addEventListener('change', e => {
 document.getElementById('confirmBooking').addEventListener('click', async () => {
   const name = document.getElementById('clientName').value.trim();
   const phone = document.getElementById('clientPhone').value.trim();
+  const email = (document.getElementById('clientEmail')?.value || '').trim();
   if (!name || !phone) {
     alert('Preencha seu nome e WhatsApp para continuar.');
     return;
@@ -242,6 +243,7 @@ document.getElementById('confirmBooking').addEventListener('click', async () => 
     const payload = {
       client_name: name,
       phone,
+      email,
       service_id: serviceId,
       professional_id: professionalId,
       start_at: `${date}T${time}:00`,
