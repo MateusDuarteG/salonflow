@@ -7,6 +7,214 @@
   <meta name="theme-color" content="#171717">
   <title>SalonFlow | Gestão</title>
   <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    :root {
+      --admin-bg: #f8f9ff;
+      --admin-surface: #ffffff;
+      --admin-surface-2: #f5f3ff;
+      --admin-hover: #eef2ff;
+      --admin-border: rgba(79, 70, 229, 0.16);
+      --admin-border-strong: #4f46e5;
+      --admin-text: #1e1b4b;
+      --admin-text-2: #3730a3;
+      --admin-text-muted: #5b5879;
+      --admin-accent: #4f46e5;
+      --admin-accent-2: #7c3aed;
+      --admin-gradient: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      --admin-shadow: 0 10px 28px rgba(30, 27, 75, 0.06);
+    }
+
+    body.dark-theme {
+      --admin-bg: #090d16;
+      --admin-surface: #111827;
+      --admin-surface-2: #172033;
+      --admin-hover: rgba(99, 102, 241, 0.16);
+      --admin-border: rgba(139, 92, 246, 0.25);
+      --admin-border-strong: #818cf8;
+      --admin-text: #f1f5ff;
+      --admin-text-2: #93c5fd;
+      --admin-text-muted: #a5b4fc;
+      --admin-accent: #6366f1;
+      --admin-accent-2: #a855f7;
+      --admin-gradient: linear-gradient(135deg, #6366f1 0%, #9333ea 100%);
+      --admin-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+      color-scheme: dark;
+    }
+
+    body,
+    body.dark-theme,
+    .app-shell,
+    .main,
+    .page {
+      background: var(--admin-bg) !important;
+      background-color: var(--admin-bg) !important;
+      color: var(--admin-text) !important;
+      transition: background 0.22s ease, color 0.22s ease;
+    }
+
+    .sidebar,
+    .topbar,
+    .card,
+    .panel,
+    .notice-panel,
+    .schedule-panel,
+    .team-panel,
+    .stat-card,
+    .kanban-column,
+    .booking-card,
+    .modal,
+    .modal-card,
+    .drawer,
+    .dropdown-menu,
+    table,
+    thead,
+    tr,
+    th,
+    td {
+      background: var(--admin-surface) !important;
+      background-color: var(--admin-surface) !important;
+      color: var(--admin-text) !important;
+      border-color: var(--admin-border) !important;
+    }
+
+    .sidebar {
+      box-shadow: var(--admin-shadow);
+    }
+
+    .workspace-switch,
+    .appointment-row,
+    .full-width-button {
+      background: var(--admin-surface-2) !important;
+      background-color: var(--admin-surface-2) !important;
+      color: var(--admin-text) !important;
+      border-color: var(--admin-border) !important;
+    }
+
+    .brand strong,
+    .page-heading h1,
+    .panel-heading h2,
+    .notice-panel h2,
+    .appointment-info b,
+    .stat-card strong,
+    .breadcrumb b,
+    .service-line b,
+    .column-heading b,
+    .card-meta b {
+      color: var(--admin-text) !important;
+    }
+
+    .brand small,
+    .eyebrow,
+    .text-button,
+    .service-line b,
+    .positive {
+      color: var(--admin-text-2) !important;
+    }
+
+    .brand-mark,
+    .primary-button,
+    .btn-primary,
+    .nav-link.active,
+    .nav-item.active,
+    .badge-primary {
+      background: var(--admin-gradient) !important;
+      background-color: transparent !important;
+      color: #ffffff !important;
+      border-color: transparent !important;
+    }
+
+    .nav-link:hover:not(.active),
+    .nav-item:hover:not(.active),
+    .add-card:hover,
+    .appointment-row:hover,
+    .full-width-button:hover,
+    tbody tr:hover {
+      background: var(--admin-hover) !important;
+      background-color: var(--admin-hover) !important;
+    }
+
+    .muted,
+    small,
+    .text-muted,
+    .subheading,
+    .panel-heading p,
+    .notice-panel p,
+    .appointment-info small,
+    .column-heading span,
+    .card-time span,
+    .card-meta span,
+    .progress-caption,
+    .prototype-note,
+    .footer {
+      color: var(--admin-text-muted) !important;
+    }
+
+    input,
+    select,
+    textarea,
+    .subtle-button,
+    .secondary-button,
+    .filter-button,
+    .filter-pill,
+    .date-control,
+    .date-nav button,
+    .icon-button,
+    .more,
+    .more-button {
+      background: var(--admin-surface-2) !important;
+      background-color: var(--admin-surface-2) !important;
+      color: var(--admin-text) !important;
+      border-color: var(--admin-border) !important;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none !important;
+      border-color: var(--admin-border-strong) !important;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2) !important;
+    }
+
+    .progress,
+    .service-track {
+      background: var(--admin-surface-2) !important;
+    }
+
+    .progress > i,
+    .service-track > i,
+    .mini-bars > i {
+      background: var(--admin-gradient) !important;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+    }
+
+    .admin-theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: var(--admin-surface-2) !important;
+      background-color: var(--admin-surface-2) !important;
+      color: var(--admin-text) !important;
+      border: 1px solid var(--admin-border) !important;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s ease, border-color 0.18s ease;
+    }
+
+    .admin-theme-toggle:hover {
+      transform: translateY(-1px);
+      border-color: var(--admin-border-strong) !important;
+    }
+  </style>
 </head>
 
 <body>
@@ -59,6 +267,10 @@
           <span id="top-company-name">Studio Lumière</span> <span>/</span> <b id="crumb">Visão geral</b>
         </div>
         <div class="top-actions">
+          <button type="button" class="admin-theme-toggle" id="adminThemeToggleBtn" aria-label="Alternar tema">
+            <span id="adminThemeIcon">🌙</span>
+            <span id="adminThemeText">Modo noturno</span>
+          </button>
           <span class="today-label">QUARTA-FEIRA, 14 DE NOVEMBRO</span>
           <button class="icon-button" aria-label="Notificações">♧<i></i></button>
           <div class="avatar avatar-light" id="top-user-avatar">MC</div>
@@ -206,17 +418,22 @@
           <div>
             <p class="eyebrow">ORGANIZAÇÃO · JANELA DE 5 DIAS</p>
             <h1>Agenda</h1>
-            <p class="subheading">Visualização consecutiva de 5 dias. Arraste um cartão para outro dia para remarcar.</p>
+            <p class="subheading">Visualização consecutiva de 5 dias. Arraste um cartão para outro dia para remarcar.
+            </p>
           </div>
           <button class="primary-button" id="agendaNew">＋ Novo agendamento</button>
         </div>
         <div class="toolbar">
           <div class="date-control" id="agendaDateControl">
-            <button type="button" data-agenda-step="-5" title="Voltar 5 dias" style="background:none;border:none;cursor:pointer;padding:0 4px;font-size:inherit;color:inherit;">«</button>
-            <button type="button" data-agenda-step="-1" title="Dia anterior" style="background:none;border:none;cursor:pointer;padding:0 6px;font-size:inherit;color:inherit;">‹</button>
+            <button type="button" data-agenda-step="-5" title="Voltar 5 dias"
+              style="background:none;border:none;cursor:pointer;padding:0 4px;font-size:inherit;color:inherit;">«</button>
+            <button type="button" data-agenda-step="-1" title="Dia anterior"
+              style="background:none;border:none;cursor:pointer;padding:0 6px;font-size:inherit;color:inherit;">‹</button>
             <b id="agendaRangeLabel">Carregando...</b>
-            <button type="button" data-agenda-step="1" title="Próximo dia" style="background:none;border:none;cursor:pointer;padding:0 6px;font-size:inherit;color:inherit;">›</button>
-            <button type="button" data-agenda-step="5" title="Avançar 5 dias" style="background:none;border:none;cursor:pointer;padding:0 4px;font-size:inherit;color:inherit;">»</button>
+            <button type="button" data-agenda-step="1" title="Próximo dia"
+              style="background:none;border:none;cursor:pointer;padding:0 6px;font-size:inherit;color:inherit;">›</button>
+            <button type="button" data-agenda-step="5" title="Avançar 5 dias"
+              style="background:none;border:none;cursor:pointer;padding:0 4px;font-size:inherit;color:inherit;">»</button>
           </div>
           <button type="button" class="filter-button" id="agendaTodayBtn">Hoje</button>
           <span class="board-total" id="agendaTotalLabel">0 agendamentos nos 5 dias</span>
@@ -301,20 +518,25 @@
             </div>
             <form id="settingsCompanyForm" style="display:flex;flex-direction:column;gap:12px;">
               <label>Nome da empresa
-                <input id="cfg-company-name" required placeholder="Ex: Studio Lumière" style="width:100%;padding:9px;margin-top:5px;border:1px solid #ddd;border-radius:8px;">
+                <input id="cfg-company-name" required placeholder="Ex: Studio Lumière"
+                  style="width:100%;padding:9px;margin-top:5px;border-radius:8px;">
               </label>
               <label>Identificador (Slug)
-                <input id="cfg-company-slug" disabled style="width:100%;padding:9px;margin-top:5px;border:1px solid #eee;border-radius:8px;background:#f7f7f7;color:#666;">
+                <input id="cfg-company-slug" disabled
+                  style="width:100%;padding:9px;margin-top:5px;border-radius:8px;opacity:0.75;">
               </label>
               <label>WhatsApp / Telefone comercial
-                <input id="cfg-business-phone" placeholder="Ex: (34) 99999-9999" style="width:100%;padding:9px;margin-top:5px;border:1px solid #ddd;border-radius:8px;">
+                <input id="cfg-business-phone" placeholder="Ex: (34) 99999-9999"
+                  style="width:100%;padding:9px;margin-top:5px;border-radius:8px;">
               </label>
               <div class="form-two">
                 <label>Abertura padrão
-                  <input type="time" id="cfg-open-hour" value="08:00" style="width:100%;padding:9px;margin-top:5px;border:1px solid #ddd;border-radius:8px;">
+                  <input type="time" id="cfg-open-hour" value="08:00"
+                    style="width:100%;padding:9px;margin-top:5px;border-radius:8px;">
                 </label>
                 <label>Fechamento padrão
-                  <input type="time" id="cfg-close-hour" value="20:00" style="width:100%;padding:9px;margin-top:5px;border:1px solid #ddd;border-radius:8px;">
+                  <input type="time" id="cfg-close-hour" value="20:00"
+                    style="width:100%;padding:9px;margin-top:5px;border-radius:8px;">
                 </label>
               </div>
             </form>
@@ -332,7 +554,8 @@
                 <input type="checkbox" id="cfg-share-catalog" style="margin-top:4px;">
                 <span>
                   <b>Compartilhar equipe e serviços entre unidades</b><br>
-                  <small style="color:#666;">Desmarcado: cada unidade tem seus próprios profissionais e serviços. Marcado: todas as unidades usam o mesmo catálogo.</small>
+                  <small>Desmarcado: cada unidade tem seus próprios profissionais e serviços.
+                    Marcado: todas as unidades usam o mesmo catálogo.</small>
                 </span>
               </label>
 
@@ -340,16 +563,19 @@
                 <input type="checkbox" id="cfg-allow-overbooking" style="margin-top:4px;">
                 <span>
                   <b>Permitir encaixe no mesmo horário</b><br>
-                  <small style="color:#666;">Permite agendar dois clientes para o mesmo profissional no mesmo intervalo.</small>
+                  <small>Permite agendar dois clientes para o mesmo profissional no mesmo
+                    intervalo.</small>
                 </span>
               </label>
 
-              <div style="background:#f8f8f8;border:1px solid #ececec;border-radius:10px;padding:14px;margin-top:4px;">
+              <div class="workspace-switch" style="border-radius:10px;padding:14px;margin-top:4px;display:block;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                   <b id="cfg-plan-name">Assinatura Base</b>
-                  <span class="tag" style="background:#e8f5e9;color:#1b5e20;padding:3px 8px;border-radius:4px;font-size:11px;">Ativo</span>
+                  <span class="tag"
+                    style="background:rgba(34,197,94,0.16);color:#22c55e;padding:3px 8px;border-radius:4px;font-size:11px;">Ativo</span>
                 </div>
-                <p id="cfg-plan-summary" style="margin:6px 0 0;font-size:13px;color:#555;">Carregando resumo de unidades...</p>
+                <p id="cfg-plan-summary" style="margin:6px 0 0;font-size:13px;">Carregando resumo de
+                  unidades...</p>
               </div>
             </div>
           </article>
@@ -364,22 +590,24 @@
           </div>
           <div class="form-two">
             <label>Seu nome
-              <input id="cfg-user-name" style="width:100%;padding:9px;margin-top:5px;border:1px solid #ddd;border-radius:8px;">
+              <input id="cfg-user-name"
+                style="width:100%;padding:9px;margin-top:5px;border-radius:8px;">
             </label>
             <label>E-mail de acesso
-              <input id="cfg-user-email" disabled style="width:100%;padding:9px;margin-top:5px;border:1px solid #eee;border-radius:8px;background:#f7f7f7;color:#666;">
+              <input id="cfg-user-email" disabled
+                style="width:100%;padding:9px;margin-top:5px;border-radius:8px;opacity:0.75;">
             </label>
           </div>
           <div style="margin-top: 12px; max-width: 360px;">
             <label>Nova senha (deixe em branco para manter a atual)
-              <input type="password" id="cfg-new-password" placeholder="Mínimo 6 caracteres" style="width:100%;padding:9px;margin-top:5px;border:1px solid #ddd;border-radius:8px;">
+              <input type="password" id="cfg-new-password" placeholder="Mínimo 6 caracteres"
+                style="width:100%;padding:9px;margin-top:5px;border-radius:8px;">
             </label>
           </div>
         </article>
       </section>
 
       <footer class="footer">SalonFlow <span>·</span> Protótipo de interface v0.1 </footer>
-      </footer>
     </main>
   </div>
 
@@ -404,6 +632,34 @@
       <p class="prototype-note">Demonstração visual — os dados não são salvos em banco de dados.</p>
     </div>
   </div>
+
+  <script>
+    (function () {
+      const body = document.body;
+      const btn = document.getElementById('adminThemeToggleBtn');
+      const icon = document.getElementById('adminThemeIcon');
+      const text = document.getElementById('adminThemeText');
+
+      function applyAdminTheme(mode) {
+        const isDark = mode === 'dark';
+        body.classList.toggle('dark-theme', isDark);
+        if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+        if (text) text.textContent = isDark ? 'Modo claro' : 'Modo noturno';
+      }
+
+      const saved = localStorage.getItem('salonflow_client_theme') || localStorage.getItem('salonflow_admin_theme') || 'light';
+      applyAdminTheme(saved);
+
+      if (btn) {
+        btn.addEventListener('click', function () {
+          const next = body.classList.contains('dark-theme') ? 'light' : 'dark';
+          localStorage.setItem('salonflow_client_theme', next);
+          localStorage.setItem('salonflow_admin_theme', next);
+          applyAdminTheme(next);
+        });
+      }
+    })();
+  </script>
   <script src="/static/app.js"></script>
 </body>
 

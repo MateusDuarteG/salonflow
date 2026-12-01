@@ -1,41 +1,603 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#171717"><meta name="description" content="Agende seu próximo momento no Studio Lumière.">
-  <title>Agende | SalonFlow</title><link rel="stylesheet" href="/static/styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090d16">
+  <meta name="description" content="Agende seu horário online com rapidez e praticidade.">
+  <title>Agendamento Online | SalonFlow</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    :root {
+      --bg-page: #ffffff;
+      --bg-gradient-1: rgba(79, 70, 229, 0.08);
+      --bg-gradient-2: rgba(124, 58, 237, 0.08);
+      --bg-card: #ffffff;
+      --bg-subtle: #f5f3ff;
+      --bg-pill: rgba(255, 255, 255, 0.92);
+      --bg-hover: #faf8ff;
+      --bg-selected: #eef2ff;
+      --bg-input: #ffffff;
+
+      --text-primary: #1e1b4b;
+      --text-secondary: #4338ca;
+      --text-muted: #5b5879;
+      --text-accent: #6d28d9;
+      --accent-primary: #4f46e5;
+      --accent-secondary: #7c3aed;
+      --accent-gradient: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+
+      --border-subtle: rgba(79, 70, 229, 0.14);
+      --border-strong: #4f46e5;
+      --shadow-card: 0 22px 48px rgba(30, 27, 75, 0.08), 0 2px 10px rgba(79, 70, 229, 0.05);
+      --shadow-soft: 0 6px 18px rgba(79, 70, 229, 0.06);
+    }
+
+    body.client-body.dark-theme {
+      --bg-page: #090d16;
+      --bg-gradient-1: rgba(99, 102, 241, 0.16);
+      --bg-gradient-2: rgba(139, 92, 246, 0.15);
+      --bg-card: #111827;
+      --bg-subtle: #182034;
+      --bg-pill: rgba(17, 24, 39, 0.88);
+      --bg-hover: #172033;
+      --bg-selected: rgba(99, 102, 241, 0.16);
+      --bg-input: #0d1322;
+
+      --text-primary: #f1f5ff;
+      --text-secondary: #93c5fd;
+      --text-muted: #a5b4fc;
+      --text-accent: #c4b5fd;
+      --accent-primary: #6366f1;
+      --accent-secondary: #a855f7;
+      --accent-gradient: linear-gradient(135deg, #6366f1 0%, #9333ea 100%);
+
+      --border-subtle: rgba(139, 92, 246, 0.24);
+      --border-strong: #818cf8;
+      --shadow-card: 0 24px 55px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(129, 140, 248, 0.15);
+      --shadow-soft: 0 8px 22px rgba(0, 0, 0, 0.35);
+    }
+
+    body.client-body {
+      background:
+        radial-gradient(circle at 12% 16%, var(--bg-gradient-1), transparent 38%),
+        radial-gradient(circle at 88% 82%, var(--bg-gradient-2), transparent 42%),
+        var(--bg-page);
+      min-height: 100vh;
+      color: var(--text-primary);
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .client-header {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 22px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    
+    .client-header {
+      background: transparent !important;
+      background-color: transparent !important;
+    }
+
+    body.client-body:not(.dark-theme) .client-brand strong {
+      color: #1e1b4b !important;
+    }
+
+    body.client-body.dark-theme .client-brand strong {
+      color: #f1f5ff !important;
+    }
+
+    .client-brand .brand-mark {
+      background: var(--accent-gradient);
+      color: #ffffff;
+    }
+
+    .client-brand strong {
+      color: var(--text-primary);
+    }
+
+    .client-brand small {
+      color: var(--text-accent);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--bg-pill);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .header-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.18);
+    }
+
+    .theme-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--bg-pill);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow-soft);
+      transition: transform 0.16s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .theme-toggle-btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--border-strong);
+    }
+
+    .booking-layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 24px 56px;
+      display: grid;
+      grid-template-columns: minmax(300px, 1.05fr) minmax(340px, 1fr);
+      gap: 48px;
+      align-items: start;
+    }
+
+    .booking-intro {
+      padding-top: 16px;
+    }
+
+    .booking-intro .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-accent);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      font-size: 11px;
+      margin-bottom: 18px;
+    }
+
+    .booking-intro h1 {
+      font-size: clamp(2.1rem, 4vw, 3.35rem);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      margin: 0 0 18px;
+      color: var(--text-primary);
+    }
+
+    .booking-intro h1 em {
+      font-style: normal;
+      background: var(--accent-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .booking-intro > p {
+      font-size: 16px;
+      line-height: 1.65;
+      color: var(--text-muted);
+      max-width: 480px;
+      margin-bottom: 28px;
+    }
+
+    .showcase-highlights {
+      display: grid;
+      gap: 12px;
+      max-width: 480px;
+    }
+
+    .intro-detail {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-soft);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .intro-detail:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+    }
+
+    .intro-detail > span {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      color: var(--text-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .intro-detail b {
+      display: block;
+      font-size: 14px;
+      color: var(--text-primary);
+      margin-bottom: 2px;
+    }
+
+    .intro-detail small {
+      display: block;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .booking-card {
+      background: var(--bg-card);
+      border-radius: 22px;
+      padding: 30px;
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      transition: background 0.25s ease, border-color 0.25s ease;
+    }
+
+    .booking-progress {
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+    }
+
+    .booking-progress .step.active {
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    .booking-step .eyebrow {
+      color: var(--text-accent);
+    }
+
+    .booking-step h2 {
+      color: var(--text-primary);
+    }
+
+    .booking-step .subheading {
+      color: var(--text-muted);
+    }
+
+    .service-choice,
+    .professional-choice {
+      border-radius: 14px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-subtle);
+      color: var(--text-primary);
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+
+    .service-choice small,
+    .professional-choice small {
+      color: var(--text-muted);
+    }
+
+    .service-choice strong {
+      color: var(--text-secondary);
+    }
+
+    .service-choice:hover,
+    .professional-choice:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+
+    .service-choice:has(input:checked),
+    .professional-choice:has(input:checked) {
+      border-color: var(--border-strong);
+      background: var(--bg-selected);
+      box-shadow: 0 6px 18px rgba(79, 70, 229, 0.14);
+    }
+
+    .time-grid label span {
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1.5px solid var(--border-subtle);
+      color: var(--text-primary);
+      transition: all 0.16s ease;
+    }
+
+    .time-grid label:hover span {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+
+    .time-grid label input:checked + span {
+      background: var(--accent-gradient);
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .date-label {
+      color: var(--text-primary);
+    }
+
+    .date-label input {
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1.5px solid var(--border-subtle);
+      color: var(--text-primary);
+      padding: 11px 13px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    body.client-body.dark-theme .date-label input[type="date"] {
+      color-scheme: dark;
+    }
+
+    .date-label input:focus {
+      outline: none;
+      border-color: var(--border-strong);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22);
+    }
+
+    .primary-button {
+      background: var(--accent-gradient);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 18px;
+      font-weight: 600;
+      box-shadow: 0 10px 22px rgba(79, 70, 229, 0.28);
+      transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-button:hover {
+      transform: translateY(-1px);
+      opacity: 0.96;
+    }
+
+    .secondary-button {
+      border-radius: 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    .secondary-button:hover {
+      border-color: var(--border-strong);
+    }
+
+    .booking-success {
+      text-align: center;
+      padding: 10px 4px;
+    }
+
+    .booking-success h2 {
+      color: var(--text-primary);
+    }
+
+    .booking-success p {
+      color: var(--text-muted);
+    }
+
+    .success-mark {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      background: rgba(34, 197, 94, 0.16);
+      color: #22c55e;
+      font-size: 24px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .success-summary {
+      text-align: left;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin: 18px 0 22px;
+      line-height: 1.7;
+    }
+
+    .booking-terms {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 900px) {
+      .booking-layout {
+        grid-template-columns: 1fr;
+        gap: 28px;
+        padding-top: 4px;
+      }
+
+      .header-status-pill {
+        display: none;
+      }
+
+      .booking-card {
+        padding: 22px 18px;
+      }
+    }
+  </style>
 </head>
 <body class="client-body">
-  <header class="client-header"><a class="brand client-brand" href="cliente.html"><span class="brand-mark">S</span><span><strong>SalonFlow</strong><small>BELEZA NO SEU TEMPO</small></span></a><a href="index.html" class="back-link">Área da equipe ↗</a></header>
+  <header class="client-header">
+    <a class="brand client-brand" href="">
+      <span class="brand-mark">S</span>
+      <span>
+        <strong>SalonFlow</strong>
+        <small>BELEZA NO SEU TEMPO</small>
+      </span>
+    </a>
+    <div class="header-actions">
+      <div class="header-status-pill">
+        <span class="header-status-dot"></span>
+        <span>Agenda online aberta · Sem taxa de reserva</span>
+      </div>
+      <button type="button" class="theme-toggle-btn" id="themeToggleBtn" aria-label="Alternar tema">
+        <span id="themeToggleIcon">🌙</span>
+        <span id="themeToggleText">Modo noturno</span>
+      </button>
+    </div>
+  </header>
+
   <main class="booking-layout">
-    <section class="booking-intro"><p class="eyebrow">STUDIO LUMIÈRE · UNIDADE CENTRO</p><h1>Seu próximo momento<br><em>começa aqui.</em></h1><p>Escolha seu serviço, encontre o melhor horário e deixe o resto com a gente.</p><div class="intro-detail"><span>✳</span><div><b>Um cuidado pensado para você</b><small>Agendamento simples, rápido e sem complicação.</small></div></div></section>
+    <section class="booking-intro">
+      <p class="eyebrow">STUDIO LUMIÈRE · UNIDADE CENTRO</p>
+      <h1>Seu próximo momento<br><em>começa aqui.</em></h1>
+      <p>Escolha o serviço ideal, selecione o profissional de sua preferência e reserve seu horário em menos de 1 minuto.</p>
+
+      <div class="showcase-highlights">
+        <div class="intro-detail">
+          <span>✦</span>
+          <div>
+            <b>Horário reservado direto na agenda</b>
+            <small>Visualização em tempo real dos horários livres do dia, sem espera no telefone.</small>
+          </div>
+        </div>
+        <div class="intro-detail">
+          <span>◈</span>
+          <div>
+            <b>Atendimento sob medida</b>
+            <small>Escolha quem vai te atender ou deixe o sistema indicar o primeiro horário disponível.</small>
+          </div>
+        </div>
+        <div class="intro-detail">
+          <span>✓</span>
+          <div>
+            <b>Confirmação prática via WhatsApp</b>
+            <small>Seus dados ficam vinculados ao atendimento para lembretes e acompanhamento rápido.</small>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="booking-card">
-      <div class="booking-progress"><span class="step active">01 <small>Serviço</small></span><i></i><span class="step">02 <small>Profissional</small></span><i></i><span class="step">03 <small>Horário</small></span></div>
-      <div class="booking-step" data-step="1"><p class="eyebrow">ETAPA 01 DE 03</p><h2>O que vamos fazer hoje?</h2><p class="subheading">Selecione o serviço desejado.</p>
+      <div class="booking-progress">
+        <span class="step active">01 <small>Serviço</small></span>
+        <i></i>
+        <span class="step">02 <small>Profissional</small></span>
+        <i></i>
+        <span class="step">03 <small>Horário</small></span>
+      </div>
+
+      <div class="booking-step" data-step="1">
+        <p class="eyebrow">ETAPA 01 DE 03</p>
+        <h2>O que vamos fazer hoje?</h2>
+        <p class="subheading">Selecione o serviço desejado para ver os horários disponíveis.</p>
         <label class="service-choice"><input type="radio" name="service" value="Corte feminino" checked><span><b>Corte feminino</b><small>Lavagem, corte e finalização · 45 min</small></span><strong>R$ 95</strong></label>
         <label class="service-choice"><input type="radio" name="service" value="Escova"><span><b>Escova</b><small>Escova e finalização · 40 min</small></span><strong>R$ 75</strong></label>
         <label class="service-choice"><input type="radio" name="service" value="Coloração"><span><b>Coloração</b><small>Aplicação e finalização · 120 min</small></span><strong>R$ 280</strong></label>
         <label class="service-choice"><input type="radio" name="service" value="Hidratação"><span><b>Hidratação</b><small>Tratamento capilar · 50 min</small></span><strong>R$ 130</strong></label>
         <button class="primary-button client-next" data-next="2">Continuar <span>→</span></button>
       </div>
-      <div class="booking-step hidden" data-step="2"><p class="eyebrow">ETAPA 02 DE 03</p><h2>Com quem deseja ser atendido?</h2><p class="subheading">Escolha um profissional ou deixe a gente indicar.</p>
+
+      <div class="booking-step hidden" data-step="2">
+        <p class="eyebrow">ETAPA 02 DE 03</p>
+        <h2>Com quem deseja ser atendido?</h2>
+        <p class="subheading">Escolha um profissional ou deixe a gente indicar.</p>
         <label class="professional-choice"><input type="radio" name="professional" value="Sem preferência" checked><span class="avatar team-a">✳</span><span><b>Sem preferência</b><small>Primeiro horário disponível</small></span></label>
         <label class="professional-choice"><input type="radio" name="professional" value="Camila Rocha"><span class="avatar team-a">CR</span><span><b>Camila Rocha</b><small>Especialista em cor e corte</small></span></label>
         <label class="professional-choice"><input type="radio" name="professional" value="Júlia Mendes"><span class="avatar team-c">JM</span><span><b>Júlia Mendes</b><small>Cabeleireira</small></span></label>
-        <div class="button-row"><button class="secondary-button" data-back="1">Voltar</button><button class="primary-button" data-next="3">Continuar →</button></div>
+        <div class="button-row">
+          <button class="secondary-button" data-back="1">Voltar</button>
+          <button class="primary-button" data-next="3">Continuar →</button>
+        </div>
       </div>
-      <div class="booking-step hidden" data-step="3"><p class="eyebrow">ETAPA 03 DE 03</p><h2>Escolha seu horário</h2><p class="subheading">Horários ilustrativos para demonstração.</p>
-        <label class="date-label">Data do atendimento<input type="date" id="clientDate" value="2026-11-18"></label>
-        <div class="time-grid"><label><input type="radio" name="time" value="09:00" checked><span>09:00</span></label><label><input type="radio" name="time" value="10:30"><span>10:30</span></label><label><input type="radio" name="time" value="13:00"><span>13:00</span></label><label><input type="radio" name="time" value="14:30"><span>14:30</span></label><label><input type="radio" name="time" value="16:00"><span>16:00</span></label><label><input type="radio" name="time" value="17:30"><span>17:30</span></label></div>
+
+      <div class="booking-step hidden" data-step="3">
+        <p class="eyebrow">ETAPA 03 DE 03</p>
+        <h2>Escolha seu horário</h2>
+        <p class="subheading">Selecione a data, um horário livre e informe seus dados.</p>
+        <label class="date-label">Data do atendimento<input type="date" id="clientDate"></label>
+        <div class="time-grid">
+          <label><input type="radio" name="time" value="09:00" checked><span>09:00</span></label>
+          <label><input type="radio" name="time" value="10:30"><span>10:30</span></label>
+          <label><input type="radio" name="time" value="13:00"><span>13:00</span></label>
+          <label><input type="radio" name="time" value="14:30"><span>14:30</span></label>
+          <label><input type="radio" name="time" value="16:00"><span>16:00</span></label>
+          <label><input type="radio" name="time" value="17:30"><span>17:30</span></label>
+        </div>
         <label class="date-label">Seu nome<input id="clientName" placeholder="Nome completo" required></label>
         <label class="date-label">WhatsApp<input id="clientPhone" placeholder="(00) 00000-0000" required></label>
-        <label class="date-label">E-mail<input id="clientEmail" placeholder="seu.email@exemplo.com" required></label>
-        <div class="button-row"><button class="secondary-button" data-back="2">Voltar</button><button class="primary-button" id="confirmBooking">Confirmar agendamento</button></div>
+        <label class="date-label">E-mail<input type="email" id="clientEmail" placeholder="seu.email@exemplo.com" required></label>
+        <div class="button-row">
+          <button class="secondary-button" data-back="2">Voltar</button>
+          <button class="primary-button" id="confirmBooking">Confirmar agendamento</button>
+        </div>
       </div>
-      <div class="booking-success hidden" id="bookingSuccess"><div class="success-mark">✓</div><p class="eyebrow">SOLICITAÇÃO REGISTRADA</p><h2>Seu horário está reservado!</h2><p>Esta é uma confirmação demonstrativa. Na versão conectada, você receberá a validação por WhatsApp ou e-mail.</p><div class="success-summary" id="successSummary"></div><button class="secondary-button" onclick="location.reload()">Fazer novo agendamento</button></div>
+
+      <div class="booking-success hidden" id="bookingSuccess">
+        <div class="success-mark">✓</div>
+        <p class="eyebrow">SOLICITAÇÃO REGISTRADA</p>
+        <h2>Seu horário está reservado!</h2>
+        <p>Recebemos sua solicitação na agenda. Em breve nossa equipe valida seu horário pelo WhatsApp ou e-mail.</p>
+        <div class="success-summary" id="successSummary"></div>
+        <button class="secondary-button" onclick="location.reload()">Fazer novo agendamento</button>
+      </div>
+
       <p class="booking-terms">Ao continuar, você concorda com nossa política de privacidade e agendamento.</p>
     </section>
   </main>
+
+  <script>
+    (function () {
+      const body = document.body;
+      const btn = document.getElementById('themeToggleBtn');
+      const icon = document.getElementById('themeToggleIcon');
+      const text = document.getElementById('themeToggleText');
+
+      function applyTheme(mode) {
+        const isDark = mode === 'dark';
+        body.classList.toggle('dark-theme', isDark);
+        if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+        if (text) text.textContent = isDark ? 'Modo claro' : 'Modo noturno';
+      }
+
+      const savedTheme = localStorage.getItem('salonflow_client_theme') || 'light';
+      applyTheme(savedTheme);
+
+      if (btn) {
+        btn.addEventListener('click', function () {
+          const next = body.classList.contains('dark-theme') ? 'light' : 'dark';
+          localStorage.setItem('salonflow_client_theme', next);
+          applyTheme(next);
+        });
+      }
+    })();
+  </script>
   <script src="/static/client.js"></script>
 </body>
 </html>
