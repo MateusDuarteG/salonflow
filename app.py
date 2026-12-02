@@ -113,7 +113,7 @@ class CompanySetting(db.Model):
     share_catalog_across_units = db.Column(db.Boolean, default=False, nullable=False)
     allow_overbooking = db.Column(db.Boolean, default=False, nullable=False)
     plan_name = db.Column(db.String(60), default="Assinatura Base")
-    included_units = db.Column(db.Integer, default=1)
+    included_units = db.Column(db.Integer, default=2)
 
 
 def current_user():
