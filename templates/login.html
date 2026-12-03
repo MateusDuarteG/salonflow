@@ -1,14 +1,226 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar | SalonFlow</title><link rel="stylesheet" href="/static/styles.css"></head>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Entrar | SalonFlow</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    :root {
+      --login-bg: #f8f9ff;
+      --login-surface: #ffffff;
+      --login-surface-2: #f5f3ff;
+      --login-border: rgba(79, 70, 229, 0.18);
+      --login-border-strong: #4f46e5;
+      --login-text: #1e1b4b;
+      --login-text-2: #3730a3;
+      --login-text-muted: #5b5879;
+      --login-gradient: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      --login-shadow: 0 14px 34px rgba(30, 27, 75, 0.08);
+    }
+
+    body.dark-theme {
+      --login-bg: #090d16;
+      --login-surface: #111827;
+      --login-surface-2: #172033;
+      --login-border: rgba(139, 92, 246, 0.28);
+      --login-border-strong: #818cf8;
+      --login-text: #f1f5ff;
+      --login-text-2: #93c5fd;
+      --login-text-muted: #a5b4fc;
+      --login-gradient: linear-gradient(135deg, #6366f1 0%, #9333ea 100%);
+      --login-shadow: 0 20px 44px rgba(0, 0, 0, 0.6);
+      color-scheme: dark;
+    }
+
+    body,
+    body.dark-theme {
+      background: var(--login-bg) !important;
+      background-color: var(--login-bg) !important;
+      color: var(--login-text) !important;
+      min-height: 100vh;
+      margin: 0;
+      transition: background 0.22s ease, color 0.22s ease;
+    }
+
+    .login-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 28px;
+      background: var(--login-surface) !important;
+      border-bottom: 1px solid var(--login-border) !important;
+    }
+
+    .login-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--login-text) !important;
+    }
+
+    .login-brand strong {
+      display: block;
+      color: var(--login-text) !important;
+    }
+
+    .login-brand small {
+      display: block;
+      color: var(--login-text-2) !important;
+      letter-spacing: 0.06em;
+    }
+
+    .brand-mark {
+      background: var(--login-gradient) !important;
+      color: #ffffff !important;
+    }
+
+    .login-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .back-link {
+      color: var(--login-text-muted) !important;
+      font-size: 13px;
+    }
+
+    .theme-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: var(--login-surface-2) !important;
+      color: var(--login-text) !important;
+      border: 1px solid var(--login-border) !important;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .theme-toggle-btn:hover {
+      border-color: var(--login-border-strong) !important;
+    }
+
+    .login-card {
+      background: var(--login-surface) !important;
+      color: var(--login-text) !important;
+      border: 1px solid var(--login-border) !important;
+      box-shadow: var(--login-shadow) !important;
+      border-radius: 18px;
+      padding: 28px;
+    }
+
+    .login-card .eyebrow {
+      color: var(--login-text-2) !important;
+    }
+
+    .login-card .subheading {
+      color: var(--login-text-muted) !important;
+    }
+
+    .login-card .date-label {
+      display: grid;
+      gap: 6px;
+      color: var(--login-text) !important;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .login-card input {
+      background: var(--login-surface-2) !important;
+      color: var(--login-text) !important;
+      border: 1px solid var(--login-border) !important;
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 14px;
+    }
+
+    .login-card input:focus {
+      outline: none !important;
+      border-color: var(--login-border-strong) !important;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2) !important;
+    }
+
+    .login-submit {
+      background: var(--login-gradient) !important;
+      color: #ffffff !important;
+      border: none !important;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
 <body class="client-body">
-<header class="client-header"><a class="brand client-brand" href="/login"><span class="brand-mark">S</span><span><strong>salonflow</strong><small>GESTÃO INTELIGENTE</small></span></a><span class="back-link">Acesso administrativo</span></header>
-<main class="booking-layout" style="max-width:520px;display:block;margin-top:65px">
-<section class="booking-card"><p class="eyebrow">BEM-VINDO DE VOLTA</p><h1 style="font:700 27px Manrope;margin:0">Acesse sua conta</h1><p class="subheading">Entre no ambiente da sua empresa.</p>
-<form id="loginForm" style="display:grid;gap:13px;margin-top:24px">
-<label class="date-label">E-mail<input id="email" type="email" value="admin@salonflow.test" required></label>
-<label class="date-label">Senha<input id="password" type="password" value="SalonFlow@2026" required></label>
-<p id="loginError" style="color:#a44;font-size:11px;min-height:14px"></p>
-<button class="primary-button" type="submit">Entrar na plataforma →</button>
-</form>
-<p class="prototype-note">Conta de demonstração: admin@salonflow.test · senha: SalonFlow@2026. Troque antes de qualquer publicação.</p>
-</section></main><script src="/static/auth.js"></script></body></html>
+  <script>
+    if (localStorage.getItem("salonflow_theme") === "dark") {
+      document.body.classList.add("dark-theme");
+    }
+  </script>
+
+  <header class="login-header">
+    <a class="brand login-brand" href="/login">
+      <span class="brand-mark">S</span>
+      <span><strong>salonflow</strong><small>GESTÃO INTELIGENTE</small></span>
+    </a>
+    <div class="login-header-actions">
+      <span class="back-link">Acesso administrativo</span>
+      <button type="button" class="theme-toggle-btn" id="loginThemeToggleBtn" aria-label="Alternar tema">
+        <span id="loginThemeIcon">🌙</span>
+        <span id="loginThemeText">Modo noturno</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="booking-layout" style="max-width:520px;display:block;margin-top:65px">
+    <section class="booking-card login-card">
+      <p class="eyebrow">BEM-VINDO DE VOLTA</p>
+      <h1 style="font:700 27px Manrope;margin:0">Acesse sua conta</h1>
+      <p class="subheading">Entre no ambiente da sua empresa.</p>
+      <form id="loginForm" style="display:grid;gap:13px;margin-top:24px">
+        <label class="date-label">E-mail<input id="email" type="email" value="admin@salonflow.test" required></label>
+        <label class="date-label">Senha<input id="password" type="password" value="SalonFlow@2026" required></label>
+        <p id="loginError" style="color:#ef4444;font-size:12px;min-height:14px;margin:0"></p>
+        <button class="primary-button login-submit" type="submit">Entrar na plataforma →</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("loginThemeToggleBtn");
+      const icon = document.getElementById("loginThemeIcon");
+      const text = document.getElementById("loginThemeText");
+
+      function syncThemeLabel() {
+        const isDark = document.body.classList.contains("dark-theme");
+        if (icon) icon.textContent = isDark ? "☀" : "🌙";
+        if (text) text.textContent = isDark ? "Modo claro" : "Modo noturno";
+      }
+
+      syncThemeLabel();
+
+      if (btn) {
+        btn.addEventListener("click", () => {
+          document.body.classList.toggle("dark-theme");
+          localStorage.setItem(
+            "salonflow_theme",
+            document.body.classList.contains("dark-theme") ? "dark" : "light"
+          );
+          syncThemeLabel();
+        });
+      }
+    })();
+  </script>
+  <script src="/static/auth.js"></script>
+</body>
+
+</html>

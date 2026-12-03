@@ -658,6 +658,36 @@
           applyAdminTheme(next);
         });
       }
+
+      function updateGreetingByHour() {
+        const h1 = document.querySelector('#dashboard .page-heading h1');
+        if (!h1) return;
+
+        const hour = new Date().getHours();
+        let greeting = 'Bom dia';
+        let symbol = '✳';
+
+        if (hour >= 12 && hour < 18) {
+          greeting = 'Boa tarde';
+          symbol = '☀️';
+        } else if (hour >= 18 || hour < 5) {
+          greeting = 'Boa noite';
+          symbol = '🌙';
+        }
+
+        const firstNode = h1.firstChild;
+        if (firstNode && firstNode.nodeType === Node.TEXT_NODE) {
+          firstNode.textContent = greeting + ', ';
+        }
+
+        const spans = h1.querySelectorAll('span');
+        if (spans.length > 1) {
+          spans[spans.length - 1].textContent = symbol;
+        }
+      }
+
+      updateGreetingByHour();
+      setInterval(updateGreetingByHour, 60000);
     })();
   </script>
   <script src="/static/app.js"></script>
