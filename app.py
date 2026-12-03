@@ -35,7 +35,10 @@ class Company(db.Model):
     name = db.Column(db.String(140), nullable=False)
     slug = db.Column(db.String(100), unique=True, nullable=False)
     active = db.Column(db.Boolean, default=True, nullable=False)
-
+    plan_type = db.Column(db.String(20), default="paid", nullable=False)  # "trial" | "paid"
+    trial_days = db.Column(db.Integer, nullable=True)
+    trial_expires_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 class Unit(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -53,8 +56,10 @@ class User(db.Model):
     name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(180), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
-    role = db.Column(db.String(30), default="manager", nullable=False)
+    role = db.Column(db.String(30), default="manager", nullable=False)  # "super_admin" | "manager"
     active = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    last_login_at = db.Column(db.DateTime, nullable=True)
 
 
 class Client(db.Model):
@@ -132,6 +137,41 @@ def login_required(fn):
         return fn(*args, **kwargs)
     return wrapper
 
+SUPER_ADMIN_EMAILS = {
+    e.strip().lower()
+    for e in os.getenv("SUPER_ADMIN_EMAILS", "").split(",")
+    if e.strip()
+}
+
+
+def is_super_admin(user=None):
+    u = user or current_user()
+    if not u or not u.active:
+        return False
+    if (u.role or "").lower() == "super_admin":
+        return True
+    if (u.email or "").strip().lower() in SUPER_ADMIN_EMAILS:
+        return True
+    return False
+
+
+def super_admin_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        user = current_user()
+        if not user or not user.active:
+            return jsonify({"error": "Autenticação necessária."}), 401
+        if not is_super_admin(user):
+            return jsonify({"error": "Acesso restrito ao Super Admin."}), 403
+        return fn(*args, **kwargs)
+    return wrapper
+# === FIM DO BLOCO B ===
+
+
+def scoped_query(model):
+    """Toda consulta administrativa é limitada à empresa da sessão."""
+    user = current_user()
+    return model.query.filter_by(company_id=user.company_id)
 
 def scoped_query(model):
     """Toda consulta administrativa é limitada à empresa da sessão."""
@@ -212,9 +252,26 @@ def api_login():
     user = User.query.filter_by(email=email, active=True).first()
     if not user or not check_password_hash(user.password_hash, password):
         return jsonify({"error": "E-mail ou senha inválidos."}), 401
+
+    company = db.session.get(Company, user.company_id)
+    if not is_super_admin(user):
+        if not company or not company.active:
+            return jsonify({"error": "Empresa suspensa ou inativa. Fale com o suporte."}), 403
+        if company.plan_type == "trial" and company.trial_expires_at and datetime.utcnow() > company.trial_expires_at:
+            return jsonify({"error": "Seu período de teste gratuito expirou. Fale com o administrador para ativar sua assinatura."}), 403
+
+    user.last_login_at = datetime.utcnow()
+    db.session.commit()
+
     session.clear()
     session["user_id"] = user.id
-    return jsonify({"id": user.id, "name": user.name, "email": user.email, "role": user.role})
+    return jsonify({
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "role": "super_admin" if is_super_admin(user) else user.role,
+        "is_super_admin": is_super_admin(user),
+    })
 
 
 @app.post("/api/logout")
@@ -226,21 +283,39 @@ def api_logout():
 
 @app.get("/register")
 def register_page():
-    if current_user():
+    user = current_user()
+    if not user:
+        return redirect(url_for("login_page"))
+    if not is_super_admin(user):
         return redirect(url_for("home"))
-    return render_template("register.html")
+    return redirect(url_for("super_admin_page"))
 
 
 @app.post("/api/register")
+@super_admin_required
 def api_register():
-    data = request.get_json(silent=True) or {}
+    return _create_company_and_admin(request.get_json(silent=True) or {})
+
+@app.get("/super-admin")
+def super_admin_page():
+    user = current_user()
+    if not user:
+        return redirect(url_for("login_page"))
+    if not is_super_admin(user):
+        return redirect(url_for("home"))
+    return render_template("super_admin.html")
+
+
+def _create_company_and_admin(data):
     company_name = (data.get("company_name") or "").strip()
-    company_slug = (data.get("company_slug") or "").strip().lower()
+    raw_slug = (data.get("company_slug") or company_name).strip().lower()
+    company_slug = slugify(raw_slug)
     unit_name = (data.get("unit_name") or "Unidade Matriz").strip()
-    unit_slug = (data.get("unit_slug") or "").strip().lower()
+    unit_slug = slugify((data.get("unit_slug") or f"{company_slug}-matriz").strip().lower())
     user_name = (data.get("name") or "").strip()
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
+    plan_mode = (data.get("plan_mode") or "paid").strip().lower()  # "trial_7" | "trial_15" | "paid"
 
     if not company_name or not company_slug or not user_name or not email or not password:
         return jsonify({"error": "Preencha todos os campos obrigatórios."}), 400
@@ -251,16 +326,41 @@ def api_register():
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "Este e-mail já está cadastrado no sistema."}), 400
 
+    now_utc = datetime.utcnow()
+    plan_type = "paid"
+    trial_days = None
+    trial_expires_at = None
+    plan_label = "Assinatura Base"
+
+    if plan_mode in ("trial_7", "7", "7d"):
+        plan_type = "trial"
+        trial_days = 7
+        trial_expires_at = now_utc + timedelta(days=7)
+        plan_label = "Teste Grátis (7 dias)"
+    elif plan_mode in ("trial_15", "15", "15d"):
+        plan_type = "trial"
+        trial_days = 15
+        trial_expires_at = now_utc + timedelta(days=15)
+        plan_label = "Teste Grátis (15 dias)"
+
     try:
-        company = Company(name=company_name, slug=company_slug, active=True)
+        company = Company(
+            name=company_name,
+            slug=company_slug,
+            active=True,
+            plan_type=plan_type,
+            trial_days=trial_days,
+            trial_expires_at=trial_expires_at,
+        )
         db.session.add(company)
         db.session.flush()
 
         unit = Unit(
             company_id=company.id,
             name=unit_name,
-            slug=unit_slug or f"{company_slug}-matriz",
-            city=data.get("city", "")
+            slug=unit_slug,
+            city=(data.get("city") or "").strip(),
+            active=True,
         )
         db.session.add(unit)
         db.session.flush()
@@ -272,21 +372,126 @@ def api_register():
             email=email,
             password_hash=generate_password_hash(password),
             role="manager",
-            active=True
+            active=True,
         )
         db.session.add(user)
-        db.session.add(CompanySetting(company_id=company.id))
+        db.session.add(CompanySetting(company_id=company.id, plan_name=plan_label))
         db.session.commit()
 
-        session.clear()
-        session["user_id"] = user.id
-
-        return jsonify({"success": True, "message": "Empresa cadastrada com sucesso!"}), 201
-
+        return jsonify({
+            "success": True,
+            "message": "Empresa e conta criadas com sucesso!",
+            "company": {
+                "id": company.id,
+                "name": company.name,
+                "slug": company.slug,
+                "plan_type": company.plan_type,
+                "trial_expires_at": company.trial_expires_at.isoformat() if company.trial_expires_at else None,
+            },
+        }), 201
     except Exception as e:
         db.session.rollback()
         return jsonify({"error": f"Erro interno ao registrar: {str(e)}"}), 500
 
+
+@app.get("/api/super-admin/overview")
+@super_admin_required
+def api_super_admin_overview():
+    now_utc = datetime.utcnow()
+    companies = Company.query.order_by(Company.id.desc()).all()
+    rows = []
+    trial_count = 0
+    paid_count = 0
+    expired_or_inactive_count = 0
+
+    for c in companies:
+        manager = User.query.filter_by(company_id=c.id).order_by(User.id.asc()).first()
+        is_expired = bool(c.plan_type == "trial" and c.trial_expires_at and now_utc > c.trial_expires_at)
+        days_left = None
+        if c.plan_type == "trial" and c.trial_expires_at:
+            days_left = max(0, int((c.trial_expires_at - now_utc).total_seconds() // 86400))
+
+        if not c.active or is_expired:
+            status_label = "Suspensa" if not c.active else "Trial expirado"
+            expired_or_inactive_count += 1
+        elif c.plan_type == "trial":
+            status_label = f"Trial ({days_left}d restantes)"
+            trial_count += 1
+        else:
+            status_label = "Assinatura ativa"
+            paid_count += 1
+
+        rows.append({
+            "id": c.id,
+            "name": c.name,
+            "slug": c.slug,
+            "active": c.active,
+            "plan_type": c.plan_type,
+            "trial_days": c.trial_days,
+            "trial_expires_at": c.trial_expires_at.strftime("%d/%m/%Y %H:%M") if c.trial_expires_at else "—",
+            "status_label": status_label,
+            "is_expired": is_expired,
+            "manager_name": manager.name if manager else "—",
+            "manager_email": manager.email if manager else "—",
+            "last_login_at": manager.last_login_at.strftime("%d/%m/%Y %H:%M") if (manager and manager.last_login_at) else "Nunca acessou",
+        })
+
+    return jsonify({
+        "summary": {
+            "total_companies": len(companies),
+            "trial_count": trial_count,
+            "paid_count": paid_count,
+            "expired_or_inactive_count": expired_or_inactive_count,
+        },
+        "companies": rows,
+    })
+
+
+@app.post("/api/super-admin/companies")
+@super_admin_required
+def api_super_admin_create_company():
+    return _create_company_and_admin(request.get_json(silent=True) or {})
+
+
+@app.patch("/api/super-admin/companies/<int:company_id>")
+@super_admin_required
+def api_super_admin_update_company(company_id):
+    company = db.session.get(Company, company_id)
+    if not company:
+        return jsonify({"error": "Empresa não encontrada."}), 404
+
+    data = request.get_json(silent=True) or {}
+    action = (data.get("action") or "").strip().lower()
+    now_utc = datetime.utcnow()
+    settings = get_or_create_settings(company.id)
+
+    if action == "activate_paid":
+        company.active = True
+        company.plan_type = "paid"
+        company.trial_days = None
+        company.trial_expires_at = None
+        settings.plan_name = "Assinatura Ativa"
+    elif action == "extend_7":
+        base = company.trial_expires_at if (company.trial_expires_at and company.trial_expires_at > now_utc) else now_utc
+        company.active = True
+        company.plan_type = "trial"
+        company.trial_days = 7
+        company.trial_expires_at = base + timedelta(days=7)
+        settings.plan_name = "Teste Grátis (7 dias)"
+    elif action == "extend_15":
+        base = company.trial_expires_at if (company.trial_expires_at and company.trial_expires_at > now_utc) else now_utc
+        company.active = True
+        company.plan_type = "trial"
+        company.trial_days = 15
+        company.trial_expires_at = base + timedelta(days=15)
+        settings.plan_name = "Teste Grátis (15 dias)"
+    elif action == "toggle_active":
+        company.active = not company.active
+    else:
+        return jsonify({"error": "Ação inválida."}), 400
+
+    db.session.commit()
+    return jsonify({"ok": True})
 
 @app.get("/api/me")
 @login_required

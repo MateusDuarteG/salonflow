@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Super Admin | SalonFlow</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    body { background: #090d16; color: #f1f5ff; font-family: inherit; margin: 0; }
+    .sa-wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+    .sa-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+    .sa-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .sa-card { background: #111827; border: 1px solid rgba(139,92,246,0.25); border-radius: 14px; padding: 18px; }
+    .sa-card small { color: #a5b4fc; display: block; margin-bottom: 6px; }
+    .sa-card strong { font-size: 26px; }
+    .sa-grid { display: grid; grid-template-columns: 380px 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 920px) { .sa-grid { grid-template-columns: 1fr; } }
+    .sa-panel { background: #111827; border: 1px solid rgba(139,92,246,0.25); border-radius: 16px; padding: 20px; }
+    .sa-form { display: grid; gap: 12px; margin-top: 14px; }
+    .sa-form label { display: grid; gap: 5px; font-size: 13px; color: #cbd5e1; }
+    .sa-form input, .sa-form select { background: #172033; color: #f1f5ff; border: 1px solid rgba(139,92,246,0.3); border-radius: 9px; padding: 10px 12px; }
+    .sa-btn { background: linear-gradient(135deg, #6366f1 0%, #9333ea 100%); color: #fff; border: none; border-radius: 9px; padding: 11px 14px; font-weight: 600; cursor: pointer; }
+    .sa-btn-sm { background: #172033; color: #f1f5ff; border: 1px solid rgba(139,92,246,0.3); border-radius: 7px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+    .sa-btn-sm:hover { border-color: #818cf8; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid rgba(148,163,184,0.14); }
+    th { color: #a5b4fc; font-weight: 600; }
+    .sa-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .sa-msg { font-size: 13px; min-height: 18px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="sa-wrap">
+    <div class="sa-top">
+      <div>
+        <p class="eyebrow" style="margin:0 0 4px;">CONTROLE DO SISTEMA</p>
+        <h1 style="margin:0;">Painel Super Admin</h1>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <a href="/" class="sa-btn-sm" style="text-decoration:none; display:inline-flex; align-items:center;">← Voltar ao painel</a>
+      </div>
+    </div>
+
+    <div class="sa-cards">
+      <div class="sa-card"><small>Total de empresas</small><strong id="sumTotal">0</strong></div>
+      <div class="sa-card"><small>Em teste grátis (Trial)</small><strong id="sumTrial">0</strong></div>
+      <div class="sa-card"><small>Assinaturas ativas</small><strong id="sumPaid">0</strong></div>
+      <div class="sa-card"><small>Expiradas / Suspensas</small><strong id="sumBlocked">0</strong></div>
+    </div>
+
+    <div class="sa-grid">
+      <section class="sa-panel">
+        <h2 style="margin:0;">Nova empresa / cliente</h2>
+        <p class="subheading" style="margin:4px 0 0;">Crie o acesso e defina o período de teste ou assinatura.</p>
+        <form id="createCompanyForm" class="sa-form">
+          <label>Nome do salão / empresa <input name="company_name" required placeholder="Ex: Barbearia do Zé"></label>
+          <label>Slug (opcional) <input name="company_slug" placeholder="ex: barbearia-do-ze"></label>
+          <label>Nome da unidade inicial <input name="unit_name" value="Unidade Matriz"></label>
+          <label>Nome do responsável <input name="name" required placeholder="Ex: José Silva"></label>
+          <label>E-mail de login <input name="email" type="email" required placeholder="ze@barbearia.com"></label>
+          <label>Senha inicial <input name="password" type="password" required minlength="6" placeholder="Mínimo 6 caracteres"></label>
+          <label>Modalidade inicial
+            <select name="plan_mode">
+              <option value="trial_7">Teste Grátis — 7 dias</option>
+              <option value="trial_15">Teste Grátis — 15 dias</option>
+              <option value="paid">Assinatura Ativa (fixa)</option>
+            </select>
+          </label>
+          <button type="submit" class="sa-btn">Criar empresa e usuário</button>
+          <div id="saMsg" class="sa-msg"></div>
+        </form>
+      </section>
+
+      <section class="sa-panel" style="overflow-x:auto;">
+        <h2 style="margin:0 0 12px;">Empresas e acompanhamentos</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Empresa</th>
+              <th>Responsável</th>
+              <th>Status / Prazo</th>
+              <th>Vencimento Trial</th>
+              <th>Último login</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="companiesTbody">
+            <tr><td colspan="6">Carregando...</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const msgEl = document.getElementById("saMsg");
+    const tbody = document.getElementById("companiesTbody");
+
+    async function loadOverview() {
+      const res = await fetch("/api/super-admin/overview");
+      const data = await res.json();
+      if (!res.ok) {
+        tbody.innerHTML = `<tr><td colspan="6">${data.error || "Erro ao carregar."}</td></tr>`;
+        return;
+      }
+
+      document.getElementById("sumTotal").textContent = data.summary.total_companies;
+      document.getElementById("sumTrial").textContent = data.summary.trial_count;
+      document.getElementById("sumPaid").textContent = data.summary.paid_count;
+      document.getElementById("sumBlocked").textContent = data.summary.expired_or_inactive_count;
+
+      if (!data.companies.length) {
+        tbody.innerHTML = `<tr><td colspan="6">Nenhuma empresa cadastrada ainda.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = data.companies.map(c => `
+        <tr>
+          <td><b>${c.name}</b><br><small style="color:#94a3b8;">${c.slug}</small></td>
+          <td>${c.manager_name}<br><small style="color:#94a3b8;">${c.manager_email}</small></td>
+          <td>${c.status_label}</td>
+          <td>${c.trial_expires_at}</td>
+          <td>${c.last_login_at}</td>
+          <td>
+            <div class="sa-actions">
+              <button class="sa-btn-sm" onclick="companyAction(${c.id}, 'activate_paid')">Ativar fixa</button>
+              <button class="sa-btn-sm" onclick="companyAction(${c.id}, 'extend_7')">+7d trial</button>
+              <button class="sa-btn-sm" onclick="companyAction(${c.id}, 'extend_15')">+15d trial</button>
+              <button class="sa-btn-sm" onclick="companyAction(${c.id}, 'toggle_active')">${c.active ? "Suspender" : "Reativar"}</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function companyAction(id, action) {
+      const res = await fetch(`/api/super-admin/companies/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action })
+      });
+      if (res.ok) loadOverview();
+    }
+
+    document.getElementById("createCompanyForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msgEl.textContent = "Criando...";
+      msgEl.style.color = "#a5b4fc";
+      const payload = Object.fromEntries(new FormData(e.target).entries());
+      const res = await fetch("/api/super-admin/companies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        msgEl.textContent = data.error || "Erro ao criar.";
+        msgEl.style.color = "#f87171";
+        return;
+      }
+      msgEl.textContent = data.message;
+      msgEl.style.color = "#4ade80";
+      e.target.reset();
+      loadOverview();
+    });
+
+    loadOverview();
+  </script>
+</body>
+</html>
