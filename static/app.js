@@ -431,6 +431,22 @@ function buildReminderMessage(appt) {
   return `Olá ${clientName}! Passando para lembrar do seu agendamento de *${serviceName}*${proName} no dia *${formattedDate}* às *${timePart}*. Podemos confirmar sua presença?`;
 }
 
+async function syncSuperAdminNav() {
+  try {
+    const res = await fetch("/api/me");
+    if (!res.ok) return;
+    const me = await res.json();
+    const link = document.getElementById("superAdminNavLink");
+    if (link && me.is_super_admin) {
+      link.style.display = "";
+    }
+  } catch (err) {
+    console.error("Erro ao verificar permissão de Super Admin:", err);
+  }
+}
+
+syncSuperAdminNav();
+
 async function loadKanban(){
   updateKanbanDateLabel();
   const dateStr = formatDateParam(kanbanSelectedDate);

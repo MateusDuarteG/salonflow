@@ -497,7 +497,14 @@ def api_super_admin_update_company(company_id):
 @login_required
 def api_me():
     user = current_user()
-    return jsonify({"id": user.id, "name": user.name, "email": user.email, "role": user.role, "unit_id": user.unit_id})
+    return jsonify({
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "role": user.role,
+        "unit_id": user.unit_id,
+        "is_super_admin": is_super_admin(user),
+    })
 
 @app.get("/api/dashboard")
 @login_required

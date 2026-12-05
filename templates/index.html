@@ -180,9 +180,9 @@
       background: var(--admin-surface-2) !important;
     }
 
-    .progress > i,
-    .service-track > i,
-    .mini-bars > i {
+    .progress>i,
+    .service-track>i,
+    .mini-bars>i {
       background: var(--admin-gradient) !important;
     }
 
@@ -248,6 +248,10 @@
         <button class="nav-link" data-view="unidades"><span class="nav-icon">⌂</span>Unidades</button>
       </nav>
       <div class="sidebar-bottom">
+        <a href="/super-admin" id="superAdminNavLink" class="nav-item" style="display: none;">
+          <span class="nav-icon">🛡️</span>
+          <span>Super Admin</span>
+        </a>
         <button class="nav-link" data-view="config"><span class="nav-icon">⚙</span>Configurações</button>
         <div class="profile">
           <div class="avatar avatar-dark" id="user-avatar">MC</div>
@@ -590,8 +594,7 @@
           </div>
           <div class="form-two">
             <label>Seu nome
-              <input id="cfg-user-name"
-                style="width:100%;padding:9px;margin-top:5px;border-radius:8px;">
+              <input id="cfg-user-name" style="width:100%;padding:9px;margin-top:5px;border-radius:8px;">
             </label>
             <label>E-mail de acesso
               <input id="cfg-user-email" disabled
