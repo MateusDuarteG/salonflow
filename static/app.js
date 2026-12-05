@@ -438,7 +438,7 @@ async function syncSuperAdminNav() {
     const me = await res.json();
     const link = document.getElementById("superAdminNavLink");
     if (link && me.is_super_admin) {
-      link.style.display = "";
+      link.style.display = "flex";
     }
   } catch (err) {
     console.error("Erro ao verificar permissão de Super Admin:", err);
